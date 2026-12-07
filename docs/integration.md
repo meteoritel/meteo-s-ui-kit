@@ -50,7 +50,7 @@
 
 ## 固定版本消费
 
-候选版和正式版统一从远程 Maven 获取。各模块按下方配置将 `com.meteorite.meteosuikit` 指向同一仓库，并在宿主的 `gradle.properties` 中设置 `meteos_ui_kit_version=0.1.1-rc1`。
+候选版和正式版统一从远程 Maven 获取。各模块按下方配置将 `com.meteorite.meteosuikit` 指向同一仓库，并在宿主的 `gradle.properties` 中设置 `meteos_ui_kit_version=0.1.1-rc2`。
 
 ```groovy
 repositories {
