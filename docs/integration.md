@@ -34,13 +34,13 @@
 
 `UiInputScope.setNavigationBack` 绑定当前页面的回退动作：第四个鼠标键按下时执行，或在内容未消费 Backspace 时执行。回退先取消持续交互与旧指针按压，再调用宿主动作；侧键的拖动和释放由根配对消费，切换作用域后仍接住释放。未绑定动作时沿既有输入规则派发，顶层作用域只查询自己的动作。
 
-页面历史通过 `UiNavigationHistory` 保存宿主快照，快照有效性、恢复与空栈行为由宿主决定。文本框的 Ctrl+Z / Ctrl+Y 保持局部编辑历史。宿主在事件结束时记录导航，需要跳过本次回退，避免将刚离开的页面重新入栈。`UiScreen` 在回调卸载根后跳过事件结束刷新；同一实例重新打开后按新的生命周期处理输入。接入说明见 [dev.15 → dev.16](migrations/dev.15-to-dev.16.md)。
+页面历史通过 `UiNavigationHistory` 保存宿主快照，快照有效性、恢复与空栈行为由宿主决定。文本框的 Ctrl+Z / Ctrl+Y 保持局部编辑历史。宿主在事件结束时记录导航，需要跳过本次回退，避免将刚离开的页面重新入栈。`UiScreen` 在回调卸载根后跳过事件结束刷新；同一实例重新打开后按新的生命周期处理输入。
 
-固定画布在 `UiScreen` 声明最小尺寸，由根统一缩放绘制、输入与布局快照。根按实际 framebuffer 选择能容纳画布的整数物理像素倍率，原版 GUI 倍率为放大上限；不足 `1×` 时连续缩小以保留访问能力。无需缩小时保留原版 GUI 尺寸及取整语义。宿主迁移见 [dev.8 → dev.9](migrations/dev.8-to-dev.9.md)。
+固定画布在 `UiScreen` 声明最小尺寸，由根统一缩放绘制、输入与布局快照。根按实际 framebuffer 选择能容纳画布的整数物理像素倍率，原版 GUI 倍率为放大上限；不足 `1×` 时连续缩小以保留访问能力。无需缩小时保留原版 GUI 尺寸及取整语义。
 
-`UiTooltipPresenter.render` 接收当前轴对齐二维 pose 内的指针，在原版 GUI 空间呈现普通与富提示，保留当前作用域基线和主题。普通提示整体在该基线加 400，默认覆盖原版槽位物品，并保持在下一层模态遮罩之下。富提示回调收到 GUI 坐标，直接调用原版 Tooltip 自带的 400；presenter 不额外抬层。宿主调用 presenter 时使用当前作用域基线。作用域门禁仍由调用方检查。逻辑内容裁剪使用 `UiRenderLayers.enableScissor/disableScissor` 在 `finally` 中配对；提示在内容裁剪退出后呈现。
+`UiTooltipPresenter.renderActive` 从指定的 `UiInputScope` 解析指针命中，作用域活动且没有指针捕获时呈现提示。已有命中快照时可直接调用 `render`，并由宿主检查作用域门禁。两个入口都接收当前轴对齐二维 pose 内的指针，以原版 GUI 坐标呈现提示并保留作用域深度。普通提示和 `UiRichTooltip` 在该深度上应用提示层，调用原版 Tooltip 的富提示回调使用原版自己的深度。逻辑内容裁剪使用 `UiRenderLayers.enableScissor/disableScissor` 在 `finally` 中配对，提示在退出内容裁剪后呈现。
 
-自绘内容从实际输入成员贡献稳定身份和裁剪几何；按需帧末 PNG 通过 `UiFrameCapture` 异步采集。布局与采样生命周期见 [dev.7 → dev.8](migrations/dev.7-to-dev.8.md)。
+自绘内容从实际输入成员贡献稳定身份和裁剪几何；按需帧末 PNG 通过 `UiFrameCapture` 异步采集。
 
 宿主稳定持有主题 Context、输入根、业务内容与场景所有者。`PreviewPlatforms.geometry()` 的安装时机为 Fabric 客户端初始化、NeoForge client setup 的 `enqueueWork`。宿主在首次 Screen 或之后读取平台能力；宿主仍注入 executor、时钟、诊断和预算，并关闭自己的 `PreviewScenes`。
 
@@ -50,7 +50,7 @@
 
 ## 固定版本消费
 
-候选版与正式版使用远程 Maven。各模块配置相同仓库，并在宿主的 `gradle.properties` 统一设置精确的 `meteos_ui_kit_version`。
+远程 Maven 的版本为 `0.1.0-rc1`。本分支的 `0.1.1-alpha.2` 发布到 `meteos_ui_kit_maven_dir` 指定的本地 Maven 仓库。各模块配置同一仓库，并在宿主的 `gradle.properties` 统一设置精确的 `meteos_ui_kit_version`。试用本地 alpha 时按[迁移索引](migrations/README.md)替换库组的仓库与版本。
 
 ```groovy
 repositories {
@@ -75,15 +75,15 @@ Fabric 运行依赖使用精确版本字符串，NeoForge 依赖与 jarJar 使�
 
 `UiScreen` 在宿主 `advanceUiFrame`、准备、布局和选域后，以 `Util.getMillis()` 推进活动 scope 的实际内容树，再解析命中和绘制。`UiChildren` / `UiInputContainer` 自动转发；私有组合包装器转发 `advanceFrame(long)` 与 `scopeExited`。同一滚动视图只由实际所有者推进。组合原版容器通过 `UiScreenBridge.beginFrame(nowMillis)` 复用同一管线；事件准备只派发输入，动画只在帧入口推进。
 
-`UiScrollView` 统一持有实际偏移和阻尼目标；`scrollBy` 向目标提交方向整步，`scrollByPixels` 保留实际像素与小数累积，返回目标是否改变。`setOffset` / `ensureVisible` 立即定位并结清旧目标，`ensureVisibleSmoothly` 从待完成目标计算滚入位置。查询保持只读，重复布局保留目标，范围缩短同时钳制实际与目标。拖动接管、隐藏、禁用和切域停止旧动画。列表、正文、表单及多行输入沿成员树复用这一机制，详情见 [dev.16 → dev.17](migrations/dev.16-to-dev.17.md)。
+`UiScrollView` 统一持有实际偏移和阻尼目标；`scrollBy` 向目标提交方向整步，`scrollByPixels` 保留实际像素与小数累积，返回目标是否改变。`setOffset` / `ensureVisible` 立即定位并结清旧目标，`ensureVisibleSmoothly` 从待完成目标计算滚入位置。查询保持只读，重复布局保留目标，范围缩短同时钳制实际与目标。拖动接管、隐藏、禁用和切域停止旧动画。列表、正文、表单及多行输入沿成员树复用这一机制。
 
 `UiTextInput` 使用原版 `EditBox` 编辑模型和既有局部历史；私有单行视图共享文字、选区、光标与指针的水平窗口。正文和提示显式关闭阴影，文字及选区读取当前主题。语言资源更新后重建视觉顺序和字体度量，resize 保留编辑草稿并调整窗口。
 
 `UiThemeContext` 持有当前主题与根发布版本。主题化控件接收 `Supplier<? extends UiStyleSource>`；根稳定持有 `context::current`，固定主题传固定 Supplier。控件缓存按实际样式身份、样式 revision 与角色失效；`UiThemePublication` 在手势结束后发布最后请求。主题切换保留控件实例及其编辑、焦点和会话状态。
 
-`UiTextScheme` 提供共同文字语义及浅/暗底预设。`UiSurfaceStyle.withText(scheme)` 只映射正文、标签与弱化文字；业务专属语义和结构色由宿主配方维护。
+`UiTextScheme` 提供共同文字语义及浅/暗底预设。`UiThemes.Builder.textScheme(scheme)` 设置 `UiStyleSource.textScheme()` 的返回值。`UiSurfaceStyle.withText(scheme)` 映射正文、标签与弱化文字。宿主包装器可实现 `UiStyles.Forwarding` 来转发完整主题。
 
-`UiStatefulTarget` 表达几何、可见性、可用性和布局身份，`UiStatefulWidget` 组合绘制契约。普通消费调用控件 setter，由控件同步原版模型、焦点和子会话。自定义控件私有组合 `UiWidgetShell`；包装现有 control 时转发语义操作并共享核心的 `focusState()`。扩展与迁移示例见 [dev.9 → dev.10](migrations/dev.9-to-dev.10.md)，Frame 裁剪几何修正见 [dev.10 → dev.11](migrations/dev.10-to-dev.11.md)，视口幂等与 resize 按压政策见 [dev.11 → dev.12](migrations/dev.11-to-dev.12.md)。
+`UiStatefulTarget` 表达几何、可见性、可用性和布局身份，`UiStatefulWidget` 组合绘制契约。普通消费调用控件 setter，由控件同步原版模型、焦点和子会话。自定义控件私有组合 `UiWidgetShell`；包装现有 control 时转发语义操作并共享核心的 `focusState()`。
 
 根主题切换保留成员显式结构、完整 skin 与独立文字覆盖。`UiControlGroup.setStyle` 和 `clearStyleOverride` 广播到当前成员并更新后续成员默认值；`style()` 返回后续新成员的默认结构。控件清除结构覆盖后使用完整 skin 或根主题，`clearSkinOverride` 同时清除结构和完整 skin，文字覆盖保持独立。
 
@@ -107,4 +107,4 @@ Fabric 运行依赖使用精确版本字符串，NeoForge 依赖与 jarJar 使�
 
 灯箱内容实现 `UiFocusTarget` 或贡献子焦点目标时，`UiLightbox` 将其加入同一作用域的 Tab 序列。内容持焦时先接收普通按键与字符，配对释放和退出通知沿内容传递。Esc 先结束当前作用域的活动交互。没有活动交互时，灯箱处理关闭，普通内容可处理自己的取消，作用域的 `setEscape` 提供最终退出动作。
 
-列表快照和表单正文接入见 [dev.12 → dev.13](migrations/dev.12-to-dev.13.md)。`UiOverlay` 从同一实际内容转发布局、命中与焦点；活动模态使用该布局参与根快照与业务 key 定位，见 [dev.13 → dev.14](migrations/dev.13-to-dev.14.md)。模态栈复用弹窗的屏内布局，窄窗及层叠偏移保持页脚可达，见 [dev.14 → dev.15](migrations/dev.14-to-dev.15.md)。
+`UiOverlay` 从同一实际内容转发布局、命中与焦点。使用 `UiScreen.installModalStack(stack)` 接入模态栈时，屏幕以逻辑视口布局模态，在输入前准备内容，在绘制帧推进栈动画，并在卸载时清空栈。栈顶作用域优先于页面，也参与根快照与业务 key 定位。宿主在底层内容之后调用 `stack.render` 绘制模态。

@@ -12,6 +12,8 @@ Minecraft 1.21.1 客户端 UI 库，Java 21，提供 Fabric 与 NeoForge 产物�
 | Fabric | `com.meteorite.meteosuikit:meteos-ui-kit-fabric-1.21.1:0.1.0-rc1` | `modImplementation` 和 `include` |
 | NeoForge | `com.meteorite.meteosuikit:meteos-ui-kit-neoforge-1.21.1:0.1.0-rc1` | `implementation` 和 `jarJar` |
 
+本地 Maven 版本为 `0.1.1-alpha.2`。仓库配置和富提示布局检查见 [0.1.1-alpha.1 → 0.1.1-alpha.2](docs/migrations/0.1.1-alpha.1-to-0.1.1-alpha.2.md)。
+
 - [Gradle 仓库与版本配置](docs/integration.md#固定版本消费)
 - [集成与资源所有权](docs/integration.md)
 - [版本迁移索引](docs/migrations/README.md)
