@@ -50,7 +50,7 @@
 
 ## 固定版本消费
 
-远程 Maven 的版本为 `0.1.0-rc1`。本分支的 `0.1.1-alpha.2` 发布到 `meteos_ui_kit_maven_dir` 指定的本地 Maven 仓库。各模块配置同一仓库，并在宿主的 `gradle.properties` 统一设置精确的 `meteos_ui_kit_version`。试用本地 alpha 时按[迁移索引](migrations/README.md)替换库组的仓库与版本。
+候选版和正式版统一从远程 Maven 获取。各模块按下方配置将 `com.meteorite.meteosuikit` 指向同一仓库，并在宿主的 `gradle.properties` 中设置 `meteos_ui_kit_version=0.1.1-rc1`。
 
 ```groovy
 repositories {
@@ -67,7 +67,7 @@ repositories {
 
 group 为 `com.meteorite.meteosuikit`，编译和内嵌选择项目配置的精确版本。common 编译 JAR 只用于编译，不随平台 JAR 再次内嵌。
 
-Fabric 运行依赖使用精确版本字符串，NeoForge 依赖与 jarJar 使用 `[版本]`，jarJar 同时 prefer 该版本。编译和加载器声明都必须显式锁定版本。历史 dev 坐标留在本地专用 Maven。后续本地开发使用 `X.Y.Z-alpha.N`，每个 alpha 可调整公开面并附相应迁移说明。
+Fabric 运行依赖使用精确版本字符串，NeoForge 依赖与 jarJar 使用 `[版本]`，jarJar 同时 prefer 该版本。编译和加载器声明都必须显式锁定版本。
 
 同系列自首个 RC 起冻结公开签名与既定行为，后续候选允许兼容的缺陷修复。正式 0.x 版本在同 minor 内维持源码、二进制与既定行为兼容。破坏性变更进入新 minor 的 alpha 开发周期。每个坐标不可覆盖。[迁移索引](migrations/README.md) · [发布和消费验证](../tools/README.md)
 
