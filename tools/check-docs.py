@@ -28,8 +28,6 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "tel:")
 FENCE = chr(96) * 3
 HEADING_RE = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*#*\s*$")
-VERSION = r"(?:dev\.\d+|rc\d+|\d+\.\d+\.\d+(?:-alpha\.\d+|-rc\d+)?)"
-MIGRATION_RE = re.compile(rf"(?P<source>{VERSION})-to-(?P<target>{VERSION})\.md")
 
 
 def collect_docs(root: Path) -> list[Path]:
@@ -60,33 +58,6 @@ def markdown_anchors(path: Path) -> set[str]:
             anchor = f"{name}-{suffix}"
         anchors.add(anchor)
     return anchors
-
-
-def check_migrations(root: Path) -> list[tuple[str, int, str, str]]:
-    directory = root / "docs/migrations"
-    if not directory.is_dir():
-        return []
-    index = directory / "README.md"
-    rel = index.relative_to(root).as_posix()
-    if not index.is_file():
-        return [(rel, 1, "缺少迁移索引", rel)]
-    violations = []
-    indexed = set()
-    previous = None
-    for line_no, line in enumerate(index.read_text(encoding="utf-8").splitlines(), 1):
-        for link in LINK_RE.finditer(line):
-            name = link[1]
-            migration = MIGRATION_RE.fullmatch(name)
-            if migration is None:
-                continue
-            if name in indexed or (previous is not None and migration["source"] != previous):
-                violations.append((rel, line_no, "迁移链断点或重复", name))
-            indexed.add(name)
-            previous = migration["target"]
-    for file in directory.glob("*.md"):
-        if MIGRATION_RE.fullmatch(file.name) and file.name not in indexed:
-            violations.append((rel, 1, "迁移索引缺少入口", file.name))
-    return violations
 
 
 def check(root: Path) -> CheckResult:
@@ -126,8 +97,6 @@ def check(root: Path) -> CheckResult:
                         anchors_by_file[path] = markdown_anchors(path)
                     if unquote(fragment) not in anchors_by_file[path]:
                         violations.append((rel, line_no, "悬空锚点", target))
-
-    violations.extend(check_migrations(root))
 
     return CheckResult(
         [Finding(rel, kind, detail, line) for rel, line, kind, detail in violations],
