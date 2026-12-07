@@ -88,14 +88,25 @@ final class ControlContract extends ContractSupport {
         UiRect bounds = new UiRect(12, 16, 29, 13);
         RecordingGraphics graphics = new RecordingGraphics();
         bar.render(graphics, bounds, .5, false, 0);
-        check(graphics.fills.getFirst().equals(new RecordingGraphics.Fill(bounds, track))
-                && graphics.fills.get(1).equals(new RecordingGraphics.Fill(new UiRect(13, 17, 14, 11), fill))
-                && graphics.fills.getLast().color() == highlight, "inset skin draws the track before determinate fill and highlight");
+        check(graphics.fills.equals(List.of(new RecordingGraphics.Fill(bounds, track),
+                new RecordingGraphics.Fill(new UiRect(13, 17, 14, 11), fill))),
+                "determinate inset skin draws the track and static fill without a moving highlight");
+        graphics.reset();
+        bar.render(graphics, bounds, .5, false, 350);
+        check(graphics.fills.equals(List.of(new RecordingGraphics.Fill(bounds, track),
+                new RecordingGraphics.Fill(new UiRect(13, 17, 14, 11), fill))),
+                "advancing time keeps determinate progress static without adding a moving segment");
+        graphics.reset();
+        bar.render(graphics, bounds, .5, true, 350);
+        check(graphics.fills.size() == 2
+                        && graphics.fills.getFirst().equals(new RecordingGraphics.Fill(bounds, track))
+                        && graphics.fills.getLast().color() == highlight,
+                "indeterminate progress draws the moving highlight segment inside the track");
         graphics.reset();
         bar.render(graphics, bounds, .5, true, 800, new MetricFont(), Component.literal("Ready to proceed"), text, true);
         check(graphics.fills.equals(List.of(new RecordingGraphics.Fill(bounds, track),
                 new RecordingGraphics.Fill(new UiRect(13, 17, 27, 11), complete))),
-                "completion fills the entire inset and stops the highlight");
+                "completion fills the entire inset and stops the indeterminate highlight");
         check(graphics.texts.equals(List.of(new RecordingGraphics.Text("Rea…", 14, 18, text, false))),
                 "progress label is truncated to the interior and centered on the track");
         graphics.reset();

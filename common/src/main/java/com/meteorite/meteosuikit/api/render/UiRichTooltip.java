@@ -434,9 +434,11 @@ public final class UiRichTooltip {
             int y = 0;
             int rowHeight = 0;
             int widest = 0;
+            int chipFill = tooltipChipFill(surface);
+            int chipBorder = tooltipChipBorder(surface);
             for (UiRichTooltipSpec.Chip chip : strip.chips()) {
                 Block box = chip(chip.icon(), chip.text(), chip.pill(), available,
-                        colors.label(), surface.panelFill(), surface.panelBorder());
+                        colors.label(), chipFill, chipBorder);
                 if (box.width() == 0 || box.height() == 0) continue;
                 if (x > 0 && box.width() > available - x) {
                     x = 0;
@@ -475,7 +477,7 @@ public final class UiRichTooltip {
 
         private Row sectionHeader(UiRichTooltipSpec.SectionHeader header) {
             Block badge = chip(null, header.badge(), true, budget,
-                    colors.title(), surface.headerFill(), surface.tooltipBorderTop());
+                    colors.title(), tooltipBadgeFill(surface), surface.tooltipBorderTop());
             Component text = header.subtitle();
             if (text == null) return sectionRow(header.badge(), null, badge);
             int besideBadge = budget - badge.width() - CHIP_GAP;
@@ -514,6 +516,60 @@ public final class UiRichTooltip {
                     graphics.pose().popPose();
                 }
             });
+        }
+        private static int tooltipChipFill(UiSurfaceStyle surface) {
+            int background = surface.tooltipFill();
+            if ((background >>> 24) == 0) return 0;
+            int lifted = blendRgb(background, contrastTarget(background, surface.tooltipText()), 0.06);
+            int border = surface.tooltipBorderTop();
+            return (border >>> 24) == 0 ? lifted : blendRgb(lifted, border, 0.05);
+        }
+
+        private static int tooltipChipBorder(UiSurfaceStyle surface) {
+            int background = surface.tooltipFill();
+            int border = surface.tooltipBorderTop();
+            if ((border >>> 24) == 0) return blendRgb(background, contrastTarget(background, surface.tooltipText()), 0.25);
+            int alpha = Math.max(background >>> 24, border >>> 24);
+            return withAlpha(blendRgb(background, border, 0.45), alpha);
+        }
+
+        private static int tooltipBadgeFill(UiSurfaceStyle surface) {
+            int background = surface.tooltipFill();
+            if ((background >>> 24) == 0) return 0;
+            int border = surface.tooltipBorderTop();
+            if ((border >>> 24) == 0) {
+                return blendRgb(background, contrastTarget(background, surface.tooltipText()), 0.14);
+            }
+            return blendRgb(background, border, 0.22);
+        }
+
+        private static int contrastTarget(int background, int text) {
+            boolean darkBackground = luminance(background) < 128;
+            boolean lightText = luminance(text) >= 128;
+            if (darkBackground) return lightText ? text : 0xFFFFFFFF;
+            return lightText ? 0xFF000000 : text;
+        }
+
+        private static int luminance(int argb) {
+            int r = (argb >>> 16) & 0xFF;
+            int g = (argb >>> 8) & 0xFF;
+            int b = argb & 0xFF;
+            return (299 * r + 587 * g + 114 * b) / 1000;
+        }
+
+        private static int blendRgb(int base, int overlay, double ratio) {
+            int r = mixChannel((base >>> 16) & 0xFF, (overlay >>> 16) & 0xFF, ratio);
+            int g = mixChannel((base >>> 8) & 0xFF, (overlay >>> 8) & 0xFF, ratio);
+            int b = mixChannel(base & 0xFF, overlay & 0xFF, ratio);
+            return (base & 0xFF000000) | (r << 16) | (g << 8) | b;
+        }
+
+        private static int mixChannel(int from, int to, double ratio) {
+            return Math.clamp((int) Math.round(from + (to - from) * ratio), 0, 255);
+        }
+
+        private static int withAlpha(int argb, int alpha) {
+            return (Math.clamp(alpha, 0, 255) << 24) | (argb & 0x00FFFFFF);
         }
     }
 }

@@ -18,6 +18,7 @@ import com.meteorite.meteosuikit.api.render.UiTooltipPresenter;
 import com.meteorite.meteosuikit.api.style.UiControlRole;
 import com.meteorite.meteosuikit.api.style.UiMinecraftTheme;
 import com.meteorite.meteosuikit.api.style.UiSurfaceStyle;
+import com.meteorite.meteosuikit.api.style.UiTextScheme;
 import com.meteorite.meteosuikit.api.style.UiThemes;
 import com.meteorite.meteosuikit.api.style.UiTooltipSkin;
 import java.util.List;
@@ -68,6 +69,7 @@ final class TooltipContract extends ContractSupport {
         specFallback(hit);
         richLayout();
         snapshotRows();
+        tooltipSurfaceContrast();
         imageResolution();
     }
 
@@ -238,6 +240,42 @@ final class TooltipContract extends ContractSupport {
         StringBuilder text = new StringBuilder();
         sequence.accept((index, style, codePoint) -> { text.appendCodePoint(codePoint); return true; });
         return text.toString();
+    }
+
+    private static void tooltipSurfaceContrast() {
+        MetricFont font = new MetricFont();
+        RecordingGraphics graphics = new RecordingGraphics();
+        int lightPanelFill = 0xFFF0E3C4;
+        int lightPanelBorder = 0xFF8B6914;
+        int lightHeaderFill = 0xFFE0CEAA;
+        int darkTooltipFill = 0xFF1C1814;
+        int darkBorderTop = 0xD0A67C38;
+        int darkBorderBottom = 0xD05E4318;
+        UiSurfaceStyle mixedSurface = UiSurfaceStyle.MINECRAFT
+                .withPanel(lightPanelFill, lightPanelBorder)
+                .withHeader(lightHeaderFill, 0xFF3A2818)
+                .withTooltip(darkTooltipFill, darkBorderTop, darkBorderBottom, 0xFFFFFFFF);
+        var theme = UiThemes.builder()
+                .colors(mixedSurface)
+                .tooltip(UiTooltipSkin.flat(mixedSurface))
+                .textScheme(UiTextScheme.DARK)
+                .build();
+        var spec = UiRichTooltipSpec.builder()
+                .sectionHeader(Component.literal("#1"), Component.literal("Path"))
+                .statStrip(List.of(new UiRichTooltipSpec.Chip(null, Component.literal("5"), true)), 0)
+                .build();
+        UiRichTooltip.render(graphics, font, new UiRect(0, 0, 200, 120), spec, 20, 20, theme);
+        check(graphics.fills.stream().noneMatch(fill -> fill.color() == lightPanelFill || fill.color() == lightHeaderFill),
+                "rich tooltip chips and badges derive from tooltip surface rather than light page panels");
+        check(graphics.fills.stream().allMatch(fill -> {
+            int color = fill.color();
+            if (color == darkTooltipFill || color == darkBorderTop || color == darkBorderBottom) return true;
+            int r = (color >>> 16) & 0xFF;
+            int g = (color >>> 8) & 0xFF;
+            int b = color & 0xFF;
+            int luma = (299 * r + 587 * g + 114 * b) / 1000;
+            return luma < 128;
+        }), "dark tooltip chip and badge fills stay dark for readable light text");
     }
 
     private static void imageResolution() {

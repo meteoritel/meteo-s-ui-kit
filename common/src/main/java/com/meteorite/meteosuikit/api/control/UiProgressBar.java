@@ -27,7 +27,7 @@ public final class UiProgressBar {
      * @param track 轨道颜色
      * @param fill 已完成区域颜色
      * @param border 边框颜色
-     * @param highlight 动画区段颜色
+     * @param highlight 未知总量动画区段颜色（未指定独立完成色时亦作为完成态默认填充色）
      */
     public record Style(int track, int fill, int border, int highlight) { }
 
@@ -92,7 +92,7 @@ public final class UiProgressBar {
         render(graphics, bounds, value, indeterminate, milliseconds, false);
     }
 
-    /** 完成时填满轨道，停止扫光并使用完成色，默认取样式高光色。 */
+    /** 完成时填满轨道并使用完成色，默认取样式高光色；确定性进度仅绘制平滑静态填充，未知总量绘制往返动画区段。 */
     public void render(GuiGraphics graphics, UiRect bounds, double value, boolean indeterminate,
                        long milliseconds, boolean completed) {
         double target = completed ? 1.0 : normalize(value);
@@ -115,15 +115,19 @@ public final class UiProgressBar {
             graphics.fill(left, top, left + width, bottom, completedFill == null ? style.highlight() : completedFill);
             return;
         }
-        double cycle = Math.floorMod(milliseconds, ANIMATION_MILLIS) / (double) ANIMATION_MILLIS;
-        int filled = indeterminate ? width : Math.clamp((int) Math.round(displayed * width), 0, width);
-        if (!indeterminate) { graphics.fill(left, top, left + filled, bottom, style.fill()); }
-        if (filled == 0) { return; }
-        int segment = Math.max(1, (int) Math.round(filled * MOVING_SEGMENT_RATIO));
-        // 三角波在轨道内往返，始终裁切在已完成区域或未知进度轨道中。
-        double travel = 1.0 - Math.abs(cycle * 2.0 - 1.0);
-        int start = (int) Math.round((filled - segment) * travel);
-        graphics.fill(left + start, top, left + start + segment, bottom, style.highlight());
+        if (indeterminate) {
+            double cycle = Math.floorMod(milliseconds, ANIMATION_MILLIS) / (double) ANIMATION_MILLIS;
+            int segment = Math.max(1, (int) Math.round(width * MOVING_SEGMENT_RATIO));
+            // 三角波在轨道内往返，仅用于未知总量的进度指示。
+            double travel = 1.0 - Math.abs(cycle * 2.0 - 1.0);
+            int start = (int) Math.round((width - segment) * travel);
+            graphics.fill(left + start, top, left + start + segment, bottom, style.highlight());
+            return;
+        }
+        int filled = Math.clamp((int) Math.round(displayed * width), 0, width);
+        if (filled > 0) {
+            graphics.fill(left, top, left + filled, bottom, style.fill());
+        }
     }
 
     /** 绘制进度与可选标签，标签在轨道内居中并按可用宽度截断。 */
