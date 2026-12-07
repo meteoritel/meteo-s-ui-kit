@@ -1,0 +1,100 @@
+{
+    "formatVersion": "1.1",
+    "component": {
+        "group": "com.meteorite.meteosuikit",
+        "module": "meteos-ui-kit-neoforge-1.21.1",
+        "version": "0.1.1-rc2",
+        "attributes": {
+            "org.gradle.status": "release"
+        }
+    },
+    "createdBy": {
+        "gradle": {
+            "version": "8.10"
+        }
+    },
+    "variants": [
+        {
+            "name": "apiElements",
+            "attributes": {
+                "org.gradle.category": "library",
+                "org.gradle.dependency.bundling": "external",
+                "org.gradle.jvm.version": 21,
+                "org.gradle.libraryelements": "jar",
+                "org.gradle.usage": "java-api"
+            },
+            "files": [
+                {
+                    "name": "meteos-ui-kit-neoforge-1.21.1-0.1.1-rc2.jar",
+                    "url": "meteos-ui-kit-neoforge-1.21.1-0.1.1-rc2.jar",
+                    "size": 658812,
+                    "sha512": "b9c9dde1857983f07defb4e32762d562e11a2df128da3e5dfaf296bc05b158224715bcf89c0bea71d7fc2455a37463589502bfc9bcad82fb1825ebbb01a74a8e",
+                    "sha256": "e3bb4ffa7753f94d0e4f0b41e2958adc2d537aa3eef67ba7d881c8a31b05add7",
+                    "sha1": "e64c3261166ff75f7dea4154e1f9986bf484942c",
+                    "md5": "0a62b1de66a175ea7e75a5fe60d2e095"
+                }
+            ]
+        },
+        {
+            "name": "runtimeElements",
+            "attributes": {
+                "org.gradle.category": "library",
+                "org.gradle.dependency.bundling": "external",
+                "org.gradle.jvm.version": 21,
+                "org.gradle.libraryelements": "jar",
+                "org.gradle.usage": "java-runtime"
+            },
+            "files": [
+                {
+                    "name": "meteos-ui-kit-neoforge-1.21.1-0.1.1-rc2.jar",
+                    "url": "meteos-ui-kit-neoforge-1.21.1-0.1.1-rc2.jar",
+                    "size": 658812,
+                    "sha512": "b9c9dde1857983f07defb4e32762d562e11a2df128da3e5dfaf296bc05b158224715bcf89c0bea71d7fc2455a37463589502bfc9bcad82fb1825ebbb01a74a8e",
+                    "sha256": "e3bb4ffa7753f94d0e4f0b41e2958adc2d537aa3eef67ba7d881c8a31b05add7",
+                    "sha1": "e64c3261166ff75f7dea4154e1f9986bf484942c",
+                    "md5": "0a62b1de66a175ea7e75a5fe60d2e095"
+                }
+            ]
+        },
+        {
+            "name": "sourcesElements",
+            "attributes": {
+                "org.gradle.category": "documentation",
+                "org.gradle.dependency.bundling": "external",
+                "org.gradle.docstype": "sources",
+                "org.gradle.usage": "java-runtime"
+            },
+            "files": [
+                {
+                    "name": "meteos-ui-kit-neoforge-1.21.1-0.1.1-rc2-sources.jar",
+                    "url": "meteos-ui-kit-neoforge-1.21.1-0.1.1-rc2-sources.jar",
+                    "size": 369283,
+                    "sha512": "9ad72c4b3f8422792f27928742ab03119c3bdd819e03776753fbffe38bdd243b4c7025166eb1243bde2ebf6ece505ff64cd0d4bb1afb6a792fc3adc4490d9992",
+                    "sha256": "fe7526afe13fbc0cf9c26cff35a1b734d3a6a1ec30bc2803c4a93b0d888a7fb8",
+                    "sha1": "de202364db2b2ec49e4652f473ecfd226daa37e1",
+                    "md5": "07c00ad8c682179bb1b3fe2d33f7c337"
+                }
+            ]
+        },
+        {
+            "name": "javadocElements",
+            "attributes": {
+                "org.gradle.category": "documentation",
+                "org.gradle.dependency.bundling": "external",
+                "org.gradle.docstype": "javadoc",
+                "org.gradle.usage": "java-runtime"
+            },
+            "files": [
+                {
+                    "name": "meteos-ui-kit-neoforge-1.21.1-0.1.1-rc2-javadoc.jar",
+                    "url": "meteos-ui-kit-neoforge-1.21.1-0.1.1-rc2-javadoc.jar",
+                    "size": 1461399,
+                    "sha512": "3529e896e3dff85c740dcb448a1c4313e5a1a5c5bbb2abb0e772a66e6deed6530f69eabb7ea1508d8b13272a049d9ec494f8bf89136d539f58ec5002442da02d",
+                    "sha256": "be669c3bdfd70f64d31eae5e80f481f8d3bf84d470791c6f6c67a4ce392f6303",
+                    "sha1": "27d84daef30a211dc64bd8d2f410321afd917955",
+                    "md5": "b97a247818d654884d38eaf79845535a"
+                }
+            ]
+        }
+    ]
+}

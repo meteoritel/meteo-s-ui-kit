@@ -1,0 +1,100 @@
+{
+    "formatVersion": "1.1",
+    "component": {
+        "group": "com.meteorite.meteosuikit",
+        "module": "meteos-ui-kit-common-1.21.1",
+        "version": "0.1.1-rc2",
+        "attributes": {
+            "org.gradle.status": "release"
+        }
+    },
+    "createdBy": {
+        "gradle": {
+            "version": "8.10"
+        }
+    },
+    "variants": [
+        {
+            "name": "apiElements",
+            "attributes": {
+                "org.gradle.category": "library",
+                "org.gradle.dependency.bundling": "external",
+                "org.gradle.jvm.version": 21,
+                "org.gradle.libraryelements": "jar",
+                "org.gradle.usage": "java-api"
+            },
+            "files": [
+                {
+                    "name": "meteos-ui-kit-common-1.21.1-0.1.1-rc2.jar",
+                    "url": "meteos-ui-kit-common-1.21.1-0.1.1-rc2.jar",
+                    "size": 652672,
+                    "sha512": "4c6aeec19c888404db5a5d7c5e77e63f1eb8426ee0fe3439e051683dd9c771a574ba4b9a5eb3cc74c5384ef7eb0d07111a95a067406b72e9bfaff66b8f397995",
+                    "sha256": "0c58ab58493516bd73db30868608494c4d9fb35337dcb8125bf86520aacd72e4",
+                    "sha1": "27343aa379494822351c1215e35f4e5dc8c781fb",
+                    "md5": "711422f33a1946a73895c394338c5ba2"
+                }
+            ]
+        },
+        {
+            "name": "runtimeElements",
+            "attributes": {
+                "org.gradle.category": "library",
+                "org.gradle.dependency.bundling": "external",
+                "org.gradle.jvm.version": 21,
+                "org.gradle.libraryelements": "jar",
+                "org.gradle.usage": "java-runtime"
+            },
+            "files": [
+                {
+                    "name": "meteos-ui-kit-common-1.21.1-0.1.1-rc2.jar",
+                    "url": "meteos-ui-kit-common-1.21.1-0.1.1-rc2.jar",
+                    "size": 652672,
+                    "sha512": "4c6aeec19c888404db5a5d7c5e77e63f1eb8426ee0fe3439e051683dd9c771a574ba4b9a5eb3cc74c5384ef7eb0d07111a95a067406b72e9bfaff66b8f397995",
+                    "sha256": "0c58ab58493516bd73db30868608494c4d9fb35337dcb8125bf86520aacd72e4",
+                    "sha1": "27343aa379494822351c1215e35f4e5dc8c781fb",
+                    "md5": "711422f33a1946a73895c394338c5ba2"
+                }
+            ]
+        },
+        {
+            "name": "sourcesElements",
+            "attributes": {
+                "org.gradle.category": "documentation",
+                "org.gradle.dependency.bundling": "external",
+                "org.gradle.docstype": "sources",
+                "org.gradle.usage": "java-runtime"
+            },
+            "files": [
+                {
+                    "name": "meteos-ui-kit-common-1.21.1-0.1.1-rc2-sources.jar",
+                    "url": "meteos-ui-kit-common-1.21.1-0.1.1-rc2-sources.jar",
+                    "size": 364787,
+                    "sha512": "3dbd512b4445933c291e54dd6d35029957ac97769b1d361f16aec43dd99a0279f59678e1567ebe66503165a5998369f73677b078fcbe00a4922cf0f44b1aebb3",
+                    "sha256": "c894d50893d1fc7bb0986ad735ccde09053fd8b1874ae3cc9b224843df61f3f1",
+                    "sha1": "172d3f070095fb8cb989e77248f1e7459a563969",
+                    "md5": "cc1d1ed90f4683c65de9ac820a7107ae"
+                }
+            ]
+        },
+        {
+            "name": "javadocElements",
+            "attributes": {
+                "org.gradle.category": "documentation",
+                "org.gradle.dependency.bundling": "external",
+                "org.gradle.docstype": "javadoc",
+                "org.gradle.usage": "java-runtime"
+            },
+            "files": [
+                {
+                    "name": "meteos-ui-kit-common-1.21.1-0.1.1-rc2-javadoc.jar",
+                    "url": "meteos-ui-kit-common-1.21.1-0.1.1-rc2-javadoc.jar",
+                    "size": 1440105,
+                    "sha512": "23bfa4b3261f6aa1f4cf1ef0d65ee57313ccf2053d4dad060d42da1d3bd9cbd376d4cacc6e7335af18691fba908afe933f377db1354ee25220c8a9d3a520d7b9",
+                    "sha256": "2f0640fb630a32c7c576848116a18109f5713318452d86e3fc780efd1d0263f0",
+                    "sha1": "a547dc602c69179b29e705ec639163bcad1d688c",
+                    "md5": "037949d043aec3332ef69d2e3804851a"
+                }
+            ]
+        }
+    ]
+}
