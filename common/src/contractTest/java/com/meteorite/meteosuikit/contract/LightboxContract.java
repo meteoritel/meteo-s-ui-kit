@@ -3,12 +3,17 @@ package com.meteorite.meteosuikit.contract;
 import com.meteorite.meteosuikit.api.control.UiIconLightboxContent;
 import com.meteorite.meteosuikit.api.control.UiLightbox;
 import com.meteorite.meteosuikit.api.input.UiFocusTarget;
+import com.meteorite.meteosuikit.api.input.UiInputRouter;
+import com.meteorite.meteosuikit.api.input.UiPointer;
 import com.meteorite.meteosuikit.api.layout.UiLayoutNode;
 import com.meteorite.meteosuikit.api.render.UiIcon;
 import com.meteorite.meteosuikit.api.render.UiNineSlice;
+import com.meteorite.meteosuikit.api.style.UiControlRole;
 import com.meteorite.meteosuikit.api.style.UiMinecraftTheme;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -72,6 +77,55 @@ final class LightboxContract extends ContractSupport {
         box.prepare(font, 320, 180);
         check(box.layoutNodes().getFirst().children().stream().anyMatch(node -> node.text().getString().equals("unlock")),
                 "lock label follows current state after invalidation");
+        box.onClosed();
+        options(labels, font);
+    }
+
+    private static void options(UiLightbox.Labels labels, MetricFont font) {
+        AtomicInteger closeRequests = new AtomicInteger();
+        AtomicInteger iconPaints = new AtomicInteger();
+        var icons = new HashMap<String, UiIcon>();
+        UiIcon closeIcon = new UiIcon.Rendered(8, 8, (graphics, bounds) -> iconPaints.incrementAndGet());
+        icons.put("close", closeIcon);
+        int textColor = 0xFFBB8844;
+        int maskColor = 0x99112233;
+        var style = UiMinecraftTheme.INSTANCE.controlStyle(UiControlRole.SECONDARY);
+        var builder = UiLightbox.Options.builder().theme(() -> UiMinecraftTheme.INSTANCE)
+                .style(style).textColor(textColor).maskColor(maskColor).icons(icons)
+                .barHint(Component.literal("Caption")).panLocked(true).panLockControlVisible(true)
+                .maskClickCloses(false);
+        UiLightbox.Options options = builder.build();
+        icons.clear();
+        builder.panLocked(false);
+        check(options.icons().get("close") == closeIcon && options.panLocked(),
+                "options snapshot icon mappings and builder values");
+
+        UiLightbox box = new UiLightbox(labels, new UiIconLightboxContent(
+                new UiIcon.Rendered(32, 32, (graphics, bounds) -> { }), () -> UiMinecraftTheme.INSTANCE),
+                closeRequests::incrementAndGet, options);
+        box.setText(Component.literal("Title"), Component.empty());
+        box.prepare(font, 480, 240);
+        check(box.isPanLocked() && box.layoutNodes().getFirst().children().stream()
+                .anyMatch(node -> node.text().getString().equals("unlock")), "constructor applies pan lock and control visibility");
+        RecordingGraphics graphics = new RecordingGraphics();
+        box.render(graphics, font, UiPointer.at(0, 0), 0);
+        check(iconPaints.get() == 1 && graphics.fills.stream().anyMatch(fill -> fill.color() == maskColor)
+                && graphics.texts.stream().anyMatch(text -> text.text().equals("Title") && text.color() == textColor)
+                && graphics.texts.stream().anyMatch(text -> text.text().equals("Caption") && text.color() == textColor),
+                "options apply copied icons, mask, bar hint, and explicit text color");
+
+        UiInputRouter router = new UiInputRouter();
+        var scope = box.inputScope();
+        router.select(scope);
+        router.mousePressed(at(scope, 0, 0));
+        router.mouseReleased(at(scope, 0, 0));
+        check(closeRequests.get() == 0, "disabled mask close consumes the outside click");
+        box.apply(UiLightbox.Options.builder().maskClickCloses(true).build());
+        router.mousePressed(at(scope, 0, 0));
+        router.mouseReleased(at(scope, 0, 0));
+        check(closeRequests.get() == 1 && box.isPanLocked(),
+                "partial options enable mask close and retain pan lock");
+        router.close();
         box.onClosed();
     }
 }

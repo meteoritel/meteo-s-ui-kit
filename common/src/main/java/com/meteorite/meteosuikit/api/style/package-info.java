@@ -8,6 +8,7 @@
  *   <li>{@code UiControlRole}: library</li>
  *   <li>{@code UiControlStyle}: library</li>
  *   <li>{@code UiStyleSource}: library</li>
+ *   <li>{@code UiStyles}: library</li>
  *   <li>{@code UiControlPainter}: library</li>
  *   <li>{@code UiControlSkin}: library</li>
  *   <li>{@code UiSurfaceStyle}: library</li>

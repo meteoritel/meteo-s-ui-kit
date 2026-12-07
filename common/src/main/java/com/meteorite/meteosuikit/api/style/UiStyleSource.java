@@ -18,6 +18,8 @@ public interface UiStyleSource {
     default UiSurfaceSkin surfaceSkin(UiSurfaceRole role) { return UiMinecraftTheme.INSTANCE.surfaceSkin(role); }
     /** 面板和内容语义色。 */
     default UiSurfaceStyle surfaces() { return UiSurfaceStyle.MINECRAFT; }
+    /** 自绘文本的语义色，默认适用于暗色底板。 */
+    default UiTextScheme textScheme() { return UiTextScheme.DARK; }
     /** 提示的完整外框皮肤。 */
     default UiTooltipSkin tooltipSkin() { return UiTooltipSkin.MINECRAFT; }
     /** 共享布局度量。 */

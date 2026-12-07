@@ -2,6 +2,7 @@ package com.meteorite.meteosuikit.contract;
 
 import com.meteorite.meteosuikit.api.control.UiScreen;
 import com.meteorite.meteosuikit.api.control.UiScrollView;
+import com.meteorite.meteosuikit.api.geometry.UiRect;
 import com.meteorite.meteosuikit.api.input.UiAction;
 import com.meteorite.meteosuikit.api.input.UiInputContext;
 import com.meteorite.meteosuikit.api.input.UiInputScope;
@@ -66,28 +67,48 @@ abstract class ContractSupport {
     }
     static void settle(UiInputTarget target,long from) { for(long time=from;time<=from+1000;time+=16) target.advanceFrame(time); }
     static Minecraft headlessMinecraft() {
-        // 绘制记录器无需窗口和 GPU，跳过原版客户端构造，只供 GuiGraphics 读取空 sprite 槽。
+        return allocateWithoutConstructor(Minecraft.class);
+    }
+    static <T> T allocateWithoutConstructor(Class<T> type) {
+        // 使用普通 Java 字段替代客户端构造期间创建的原生资源。
         try {
             Class<?> unsafe=Class.forName("sun.misc.Unsafe");Field field=unsafe.getDeclaredField("theUnsafe");field.setAccessible(true);
-            Method allocate=unsafe.getMethod("allocateInstance",Class.class);return (Minecraft)allocate.invoke(field.get(null),Minecraft.class);
+            Method allocate=unsafe.getMethod("allocateInstance",Class.class);return type.cast(allocate.invoke(field.get(null),type));
         } catch(ReflectiveOperationException failure) { throw new AssertionError(failure); }
     }
-    static final class RecordingGraphics extends GuiGraphics {
+    static class RecordingGraphics extends GuiGraphics {
         record Text(String text,int x,int y,int color,boolean shadow) {}
+        record Fill(UiRect rect, int color) {}
         final List<Text> texts=new ArrayList<>();
+        final List<Fill> fills = new ArrayList<>();
         final List<Float> fillDepths=new ArrayList<>();
         final List<Float> textDepths=new ArrayList<>();int clips;
+        int scissorCalls;
         RecordingGraphics() { super(headlessMinecraft(),null); }
         @Override public void flush() {}
-        @Override public void enableScissor(int left,int top,int right,int bottom) { clips++; }
+        @Override public void enableScissor(int left,int top,int right,int bottom) { clips++; scissorCalls++; }
         @Override public void disableScissor() { clips--; }
         @Override public int guiWidth() { return 320; }
         @Override public int guiHeight() { return 240; }
-        @Override public void fill(int left,int top,int right,int bottom,int color) { fillDepths.add(pose().last().pose().m32()); }
+        @Override public void fill(int left,int top,int right,int bottom,int color) {
+            fillDepths.add(pose().last().pose().m32());
+            fills.add(new Fill(new UiRect(Math.min(left, right), Math.min(top, bottom),
+                    Math.abs(right - left), Math.abs(bottom - top)), color));
+        }
+        @Override public int drawString(Font font, String text, int x, int y, int color, boolean shadow) {
+            return drawString(font, Component.literal(text).getVisualOrderText(), x, y, color, shadow);
+        }
         @Override public int drawString(Font font,FormattedCharSequence text,int x,int y,int color,boolean shadow) {
             StringBuilder value=new StringBuilder();text.accept((index,style,code)->{value.appendCodePoint(code);return true;});
             textDepths.add(pose().last().pose().m32());texts.add(new Text(value.toString(),x,y,color,shadow));return x+font.width(text);
         }
-        void reset() { texts.clear();fillDepths.clear();textDepths.clear();check(clips==0,"clip stack restored"); }
+        void reset() {
+            check(clips == 0, "clip stack restored");
+            texts.clear();
+            fills.clear();
+            fillDepths.clear();
+            textDepths.clear();
+            scissorCalls = 0;
+        }
     }
 }

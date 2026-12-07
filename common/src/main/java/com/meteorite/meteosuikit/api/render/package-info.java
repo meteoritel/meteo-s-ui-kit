@@ -16,8 +16,11 @@
  *   <li>{@code UiModelBounds}: library；用途：以 renderer 实际提交的顶点测量模型，不使用实体碰撞框或方块形状推断可视范围；公开库用途</li>
  *   <li>{@code UiNineSlice}: library</li>
  *   <li>{@code UiOrthoLink}: library；用途：正交折线连接：父节点底部到子节点顶部，按「竖 → 横 → 竖」三段绘制，屏幕像素取整；公开库用途</li>
+ *   <li>{@code UiPixelShapes}: library</li>
  *   <li>{@code UiPreviewCache}: library</li>
  *   <li>{@code UiRenderLayers}: library</li>
+ *   <li>{@code UiRichTooltipSpec}: library</li>
+ *   <li>{@code UiRichTooltip}: library</li>
  *   <li>{@code UiRubberBand}: library</li>
  *   <li>{@code UiSpinner}: library</li>
  *   <li>{@code UiTooltipPlacement}: library；用途：为提示面板提供显式定位偏好与越界翻转，默认宿主通过 UiTooltipPanel 使用；公开库用途</li>

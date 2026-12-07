@@ -64,16 +64,28 @@ public final class UiControlGroup implements UiInputContainer {
     }
 
     /**
-     * 按稳定 key 取控件；不存在时创建。必须在 {@link #beginUpdate()} 与 {@link #endUpdate()} 之间调用。
+     * 按稳定 key 取控件，新成员使用次要角色。应在 {@link #beginUpdate()} 与 {@link #endUpdate()} 之间调用。
      */
     public UiControl obtain(Object key) {
+        return obtainControl(key, UiControlRole.SECONDARY);
+    }
+
+    /** 按稳定 key 取控件并指定角色，复用时保留布局和交互状态。 */
+    public UiControl obtain(Object key, UiControlRole role) {
+        Objects.requireNonNull(role, "role");
+        UiControl control = obtainControl(key, role);
+        control.setRole(role);
+        return control;
+    }
+
+    private UiControl obtainControl(Object key, UiControlRole initialRole) {
         Objects.requireNonNull(key, "Control key");
         seen.add(key);
         UiControl control = byKey.get(key);
         if (control == null) {
             control = new UiControl();
             control.setFocusable(true);
-            control.setTheme(theme, UiControlRole.SECONDARY);
+            control.setTheme(theme, initialRole);
             if (style != null) control.setStyle(style);
             byKey.put(key, control);
             ordered.add(control);
@@ -138,10 +150,10 @@ public final class UiControlGroup implements UiInputContainer {
         for (UiControl control : ordered) control.setStyle(style);
     }
 
-    /** 已有及后续控件共享根主题；显式 setStyle 覆盖结构画法。 */
+    /** 已有及后续控件共享根主题，各成员沿用自己的角色和显式样式。 */
     public void setTheme(Supplier<? extends UiStyleSource> theme) {
         this.theme = Objects.requireNonNull(theme, "theme");
-        for (UiControl control : ordered) control.setTheme(theme, UiControlRole.SECONDARY);
+        for (UiControl control : ordered) control.setTheme(theme);
     }
 
     /** 清除组及当前成员的结构覆盖，保留各成员完整皮肤与独立文字覆盖。 */

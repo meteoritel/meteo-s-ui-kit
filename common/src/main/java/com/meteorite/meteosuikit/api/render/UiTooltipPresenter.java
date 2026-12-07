@@ -1,16 +1,47 @@
 package com.meteorite.meteosuikit.api.render;
 
 import com.meteorite.meteosuikit.api.geometry.UiRect;
+import com.meteorite.meteosuikit.api.input.UiInputScope;
+import com.meteorite.meteosuikit.api.input.UiPointer;
 import com.meteorite.meteosuikit.api.input.UiPointerHit;
+import com.meteorite.meteosuikit.api.style.UiStyleSource;
 import com.meteorite.meteosuikit.api.style.UiSurfaceStyle;
 import com.meteorite.meteosuikit.api.style.UiTooltipSkin;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Matrix4f;
 
-/** 将一次命中的普通或富提示呈现在原版 GUI 空间；调用方先检查作用域门禁并退出内容裁剪。 */
+import java.util.function.Supplier;
+
+/** 将普通或富提示呈现在原版 GUI 空间；调用方应先退出内容裁剪。 */
 public final class UiTooltipPresenter {
     private UiTooltipPresenter() { }
+
+    /** 解析当前作用域的指针命中，只在允许悬停提示时使用指定皮肤绘制。 */
+    public static void renderActive(GuiGraphics graphics, Font font, UiInputScope scope,
+                                    double pointerX, double pointerY, UiTooltipSkin skin) {
+        renderActive(graphics, font, scope, pointerX, pointerY, () -> skin);
+    }
+
+    /** 使用主题提供的完整提示皮肤绘制当前作用域的提示。 */
+    public static void renderActive(GuiGraphics graphics, Font font, UiInputScope scope,
+                                    double pointerX, double pointerY, UiStyleSource style) {
+        renderActive(graphics, font, scope, pointerX, pointerY, style::tooltipSkin);
+    }
+
+    /** 使用原版提示外框和指定配色绘制当前作用域的提示。 */
+    public static void renderActive(GuiGraphics graphics, Font font, UiInputScope scope,
+                                    double pointerX, double pointerY, UiSurfaceStyle style) {
+        renderActive(graphics, font, scope, pointerX, pointerY, () -> UiTooltipSkin.minecraft(style));
+    }
+
+    private static void renderActive(GuiGraphics graphics, Font font, UiInputScope scope,
+                                     double pointerX, double pointerY, Supplier<UiTooltipSkin> skin) {
+        UiPointer pointer = scope.pointer(pointerX, pointerY);
+        if (!pointer.allowsTooltip()) return;
+        UiPointerHit hit = pointer.resolve(scope.content()).hit();
+        if (hit != null) render(graphics, font, hit, skin.get(), (int) pointerX, (int) pointerY);
+    }
 
     /** 使用原版提示外框和指定配色；指针位于当前轴对齐二维 pose 内。 */
     public static void render(GuiGraphics graphics, Font font, UiPointerHit hit,

@@ -42,11 +42,13 @@ import java.util.Objects;
 public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInteractionSession.Target {
     private final UiWidgetShell shell = new UiWidgetShell(this, this::cancelPress);
     private final UiLabelPresentation label;
+    private final boolean drawBackground;
     private @Nullable Font configuredFont;
     private int color;
     @Nullable
     private UiIcon icon;
     private List<Component> tooltip = List.of();
+    private @Nullable UiPointerHit.Tooltip tooltipPresentation;
     @Nullable
     private UiAction action;
     private UiPointerHit.TextTooltip target = new UiPointerHit.TextTooltip(bounds(), List.of());
@@ -69,7 +71,12 @@ public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInte
 
     /** 与宿主的特殊绘制共享标签，保持同一份测量和悬停状态。 */
     public UiControl(UiLabelPresentation label) {
+        this(label, true);
+    }
+
+    UiControl(UiLabelPresentation label, boolean drawBackground) {
         this.label = Objects.requireNonNull(label, "label");
+        this.drawBackground = drawBackground;
         shell.setFocusable(false);
     }
 
@@ -118,12 +125,25 @@ public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInte
         colorOverride = false;
     }
 
+    /** 附加优先于提示行的富提示。传入 null 时恢复纯文本提示。 */
+    public void setTooltipPresentation(@Nullable UiPointerHit.Tooltip presentation) {
+        tooltipPresentation = presentation;
+    }
+
     /** 绑定根主题；显式皮肤、结构与文字覆盖继续有效。 */
     public void setTheme(Supplier<? extends UiStyleSource> theme, UiControlRole role) {
         this.theme = Objects.requireNonNull(theme, "theme");
         this.role = Objects.requireNonNull(role, "role");
         themeSkin.invalidate();
         refreshTheme();
+    }
+
+    void setTheme(Supplier<? extends UiStyleSource> theme) {
+        setTheme(theme, role);
+    }
+
+    void setRole(UiControlRole role) {
+        if (this.role != role) setTheme(theme, role);
     }
 
     private void refreshTheme() {
@@ -337,8 +357,10 @@ public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInte
         refreshTheme();
         int textWidth = label.width(font);
         boolean hovered = isEnabled() && pointer.contains(bounds());
-        (styleOverride ? UiControlPainter.FILL : skin.painter()).paint(graphics,
-                new UiControlPainter.Frame(bounds(), style, stateFor(hovered), isFocusVisible()));
+        if (drawBackground) {
+            (styleOverride ? UiControlPainter.FILL : skin.painter()).paint(graphics,
+                    new UiControlPainter.Frame(bounds(), style, stateFor(hovered), isFocusVisible()));
+        }
         int iconWidth = icon == null ? 0 : icon.width();
         int iconHeight = icon == null ? 0 : icon.height();
         int contentWidth = textWidth + (icon == null ? 0 : iconWidth + (textWidth == 0 ? 0 : 3));
@@ -401,7 +423,9 @@ public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInte
     @Override
     public @Nullable UiPointerHit hitTest(double x, double y) {
         UiPointerHit.TextTooltip target = hit(x, y);
-        return target == null ? null : UiPointerHit.leaf(this, x, y).withTooltip(target);
+        if (target == null) return null;
+        UiPointerHit hit = UiPointerHit.leaf(this, x, y).withTooltip(target);
+        return tooltipPresentation == null ? hit : hit.withPresentation(tooltipPresentation);
     }
 
 }

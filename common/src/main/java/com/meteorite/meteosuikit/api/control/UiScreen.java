@@ -11,6 +11,7 @@ import com.meteorite.meteosuikit.api.input.UiPointerHit;
 import com.mojang.blaze3d.platform.Window;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.GuiGraphics;
 import org.jetbrains.annotations.NotNull;
@@ -24,13 +25,27 @@ import net.minecraft.network.chat.Component;
  */
 public abstract class UiScreen extends Screen implements UiLayoutSource {
     private @Nullable UiViewport frameViewport;
+    private @Nullable UiModalStack modalStack;
+    private boolean removing;
     private final UiInputRouter input = new UiInputRouter();
     private final UiRootSession session = new UiRootSession(input, new UiScreenBridge.Host() {
-        @Override public UiInputScope inputScope() { return UiScreen.this.inputScope(); }
+        @Override public UiInputScope inputScope() { return activeInputScope(); }
         @Override public UiViewport viewport() { return UiScreen.this.viewport(); }
-        @Override public void prepareUi() { UiScreen.this.prepareUi(); }
-        @Override public void layoutUi() { UiScreen.this.layoutUi(); }
-        @Override public void advanceUiFrame() { UiScreen.this.advanceUiFrame(); }
+        @Override public void prepareUi() {
+            UiScreen.this.prepareUi();
+            if (modalStack != null) modalStack.prepareUi();
+        }
+        @Override public void layoutUi() {
+            UiScreen.this.layoutUi();
+            if (modalStack != null) {
+                UiViewport viewport = viewport();
+                modalStack.setBounds(0, 0, viewport.logicalWidth(), viewport.logicalHeight());
+            }
+        }
+        @Override public void advanceUiFrame() {
+            UiScreen.this.advanceUiFrame();
+            if (modalStack != null) modalStack.tick();
+        }
         @Override public void invalidateUiResources() { UiScreen.this.invalidateUiResources(); }
     });
 
@@ -50,7 +65,7 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
 
     /** 只读当前活动输入层；调用方在实际绘制后读取，不触发业务准备。 */
     @Override public final List<UiLayoutNode> layoutNodes() {
-        if (!(inputScope().content() instanceof UiLayoutSource source)) return List.of();
+        if (!(activeInputScope().content() instanceof UiLayoutSource source)) return List.of();
         UiViewport viewport = viewport();
         return source.layoutNodes().stream().map(node -> node.projected(viewport)).toList();
     }
@@ -64,7 +79,7 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
         UiLayoutNode node = matches.getFirst();
         if (!node.enabled() || !node.visible() || node.target() == null || !node.visibleRect().contains(x, y)) return false;
         UiViewport viewport = viewport();
-        UiPointerHit hit = inputScope().content().hitTest(viewport.toLogical(x), viewport.toLogical(y));
+        UiPointerHit hit = activeInputScope().content().hitTest(viewport.toLogical(x), viewport.toLogical(y));
         return hit != null && hit.owns(node.target());
     }
 
@@ -76,6 +91,28 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
     }
     /** 选出当前页或最上层模态的作用域。 */
     protected abstract UiInputScope inputScope();
+    /**
+     * 接入模态栈的准备、布局、帧推进和卸载。栈顶接管输入，子类负责在底层界面之后绘制模态。
+     */
+    protected final void installModalStack(UiModalStack modals) {
+        Objects.requireNonNull(modals, "modals");
+        UiModalStack previous = modalStack;
+        if (previous == modals) return;
+        if (previous != null) previous.setOnScopeChanged(() -> { });
+        modalStack = modals;
+        modals.setOnScopeChanged(this::refreshUiState);
+        if (previous != null || !modals.isEmpty()) refreshUiState();
+    }
+
+    /** 已安装的模态栈有弹窗时返回 true。 */
+    protected final boolean hasActiveModal() {
+        return modalStack != null && !modalStack.isEmpty();
+    }
+
+    private UiInputScope activeInputScope() {
+        return hasActiveModal() ? modalStack.top().inputScope() : inputScope();
+    }
+
     /** 业务路由可共享本根的唯一输入路由器。 */
     protected final UiInputRouter inputRouter() { return input; }
     /** 输入派发已结束，在下一次布局和命中前应用根拥有的待发布状态。 */
@@ -107,7 +144,9 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
         }
     }
     /** 结构或覆盖面回调后立即应用宿主的选择，旧事件由路由版本失效。 */
-    protected final void refreshUiState() { session.selectScope(); }
+    protected final void refreshUiState() {
+        if (!removing) session.selectScope();
+    }
     /** 原版资源重载后使根拥有的资源和文本缓存失效。 */
     protected void invalidateUiResources() { }
     /** removed 时释放根拥有的资源；可重复调用。 */
@@ -142,11 +181,17 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
         return session.dispatch(() -> input.charTyped(value, modifiers));
     }
     @Override public void removed() {
-        session.close();
-        input.close();
-        try { releaseUiResources(); }
-        finally {
-            super.removed();
+        removing = true;
+        try {
+            session.close();
+            input.close();
+            if (modalStack != null) modalStack.clear();
+        } finally {
+            try { releaseUiResources(); }
+            finally {
+                removing = false;
+                super.removed();
+            }
         }
     }
 }

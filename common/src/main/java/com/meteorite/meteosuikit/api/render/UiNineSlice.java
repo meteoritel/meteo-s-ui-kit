@@ -1,6 +1,7 @@
 package com.meteorite.meteosuikit.api.render;
 
 import com.meteorite.meteosuikit.api.geometry.UiRect;
+import com.mojang.blaze3d.systems.RenderSystem;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
@@ -37,6 +38,19 @@ public record UiNineSlice(ResourceLocation texture, int originU, int originV, in
     /** 整张贴图就是一个九宫格：子区域从 (0,0) 开始，图集宽高等于 {@code size}。 */
     public UiNineSlice(ResourceLocation texture, int size, int corner) {
         this(texture, 0, 0, size, corner, size, size);
+    }
+
+    /** 使用默认混合函数绘制半透明切片，提交绘制后关闭混合。 */
+    public void renderBlended(GuiGraphics graphics, UiRect rect) {
+        graphics.flush();
+        RenderSystem.enableBlend();
+        try {
+            RenderSystem.defaultBlendFunc();
+            render(graphics, rect);
+        } finally {
+            try { graphics.flush(); }
+            finally { RenderSystem.disableBlend(); }
+        }
     }
 
     public void render(GuiGraphics graphics, UiRect rect) {

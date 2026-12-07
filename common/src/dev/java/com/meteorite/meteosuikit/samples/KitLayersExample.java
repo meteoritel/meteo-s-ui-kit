@@ -12,7 +12,12 @@ import com.meteorite.meteosuikit.api.input.UiPointerHit;
 import com.meteorite.meteosuikit.api.layout.UiLayoutNode;
 import com.meteorite.meteosuikit.api.layout.UiLayoutSource;
 import com.meteorite.meteosuikit.api.render.UiIcon;
+import com.meteorite.meteosuikit.api.render.UiNineSlice;
 import com.meteorite.meteosuikit.api.render.UiRenderLayers;
+import com.meteorite.meteosuikit.api.render.UiRichTooltip;
+import com.meteorite.meteosuikit.api.render.UiRichTooltipSpec;
+import com.meteorite.meteosuikit.api.style.UiControlRole;
+import com.meteorite.meteosuikit.api.style.UiStyles;
 import com.meteorite.meteosuikit.api.style.UiStyleSource;
 
 import java.util.List;
@@ -50,6 +55,9 @@ final class KitLayersExample implements UiWidget, UiLayoutSource, AutoCloseable 
     private final @Nullable Function<PreviewBudget, PreviewScenes> previewFactory;
     private PreviewScenes scenes;
     private final UiIcon sprite = new UiIcon.Sprite(ResourceLocation.withDefaultNamespace("textures/block/stone.png"), 0, 0, 16, 16, 16, 16);
+    private final UiNineSlice glass = new UiNineSlice(
+            ResourceLocation.withDefaultNamespace("textures/block/light_blue_stained_glass.png"), 16, 2);
+    private final UiPointerHit.Tooltip mixedTooltip;
     private final List<UiIcon> items = List.of(new UiIcon.Item(new ItemStack(Items.STONE)),
             new UiIcon.Item(new ItemStack(Items.DIAMOND)), new UiIcon.Item(new ItemStack(Items.GLASS)), glintItem());
     private UiRect bounds = new UiRect(0, 0, 0, 0);
@@ -64,9 +72,16 @@ final class KitLayersExample implements UiWidget, UiLayoutSource, AutoCloseable 
         this.theme = theme;
         this.font = font;
         this.previewFactory = previewFactory;
+        UiStyles.Forwarding tooltipTheme = theme::get;
+        mixedTooltip = UiRichTooltip.presentation(UiRichTooltipSpec.builder()
+                .sectionHeader(text("title"), null)
+                .divider()
+                .iconLine(sprite, text("content"), 0, true)
+                .line(text("tooltip"))
+                .build(), tooltipTheme);
         controls.setTheme(theme);
         controls.beginUpdate();
-        controls.obtain(0).configure(font, text("foreground"), null, List.of(text("tooltip")), () -> foreground = !foreground);
+        controls.obtain(0, UiControlRole.PRIMARY).configure(font, text("foreground"), null, List.of(text("tooltip")), () -> foreground = !foreground);
         controls.obtain(1).configure(font, text("overlap"), null, List.of(text("tooltip")), () -> overlap = !overlap);
         controls.endUpdate();
     }
@@ -137,10 +152,11 @@ final class KitLayersExample implements UiWidget, UiLayoutSource, AutoCloseable 
 
     private void renderMixed(GuiGraphics graphics, Font font, UiIcon icon, int x, int y, boolean reverse) {
         Runnable label = () -> graphics.drawString(font, text("sample"), x + (overlap ? 8 : 40), y + 4, theme.get().textColor(true), false);
+        UiRect tile = new UiRect(x, y, 22, 16);
         if (reverse) label.run();
-        else sprite.render(graphics, x, y);
+        else glass.renderBlended(graphics, tile);
         icon.render(graphics, x + (overlap ? 4 : 20), y);
-        if (reverse) sprite.render(graphics, x, y);
+        if (reverse) glass.renderBlended(graphics, tile);
         else label.run();
     }
 
@@ -165,7 +181,7 @@ final class KitLayersExample implements UiWidget, UiLayoutSource, AutoCloseable 
         UiPointerHit hit = controls.hitTest(x, y);
         if (hit != null) return hit.within(this);
         return contentRect.contains(x, y) ? UiPointerHit.leaf(this, x, y).preservingFocus()
-                .withTextTooltip(List.of(text("tooltip")), contentRect) : null;
+                .withPresentation(mixedTooltip) : null;
     }
 
     @Override

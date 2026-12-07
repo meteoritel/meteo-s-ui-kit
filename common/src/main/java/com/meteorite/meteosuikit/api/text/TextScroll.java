@@ -6,6 +6,7 @@ import com.meteorite.meteosuikit.api.geometry.UiTransform;
 import com.meteorite.meteosuikit.internal.render.UiScissor;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 
@@ -28,6 +29,9 @@ import net.minecraft.util.FormattedCharSequence;
  * 原版 scissor 是栈式交集，嵌套调用在退出时自动恢复外层裁剪。</p>
  */
 public final class TextScroll {
+    /** 省略绘制使用的默认尾缀。 */
+    public static final String DEFAULT_ELLIPSIS = "…";
+
     /** 起点与终点各停顿的位移量：太短会让往返显得急促。 */
     private static final float PAUSE_DISTANCE = 20.0F;
     /** 每 tick 的位移像素：越小越慢。 */
@@ -118,6 +122,65 @@ public final class TextScroll {
             return font.plainSubstrByWidth(value, Math.max(0, maxWidth));
         }
         return font.plainSubstrByWidth(value, maxWidth - font.width(suffix)) + suffix;
+    }
+
+    /** 按指定尾缀截断超宽文本。尾缀放不下时保留可容纳的前缀。 */
+    public static String trimToWidth(Font font, String value, int maxWidth, String ellipsis) {
+        if (maxWidth <= 0) return "";
+        return font.width(value) <= maxWidth ? value : trimOverflowing(font, value, maxWidth, ellipsis);
+    }
+
+    static String trimOverflowing(Font font, String value, int maxWidth, String ellipsis) {
+        if (maxWidth <= 0) return "";
+        int suffixWidth = font.width(ellipsis);
+        if (suffixWidth > maxWidth) {
+            return value.substring(0, font.getSplitter().formattedIndexByWidth(value, maxWidth, Style.EMPTY));
+        }
+        int end = font.getSplitter().formattedIndexByWidth(value, maxWidth - suffixWidth, Style.EMPTY);
+        String fitted = value.substring(0, end) + ellipsis;
+        // 文本内的格式码可能改变尾缀的实际宽度。
+        return font.width(fitted) <= maxWidth ? fitted : ellipsis;
+    }
+
+    /** 超宽文本悬停时往返滚动，平时用默认尾缀截断。 */
+    public static void drawWithEllipsis(GuiGraphics graphics, Font font, String text,
+                                        int x, int y, int maxWidth, int color,
+                                        boolean hovered, int scrollTicks, boolean centered) {
+        drawWithEllipsis(graphics, font, text, x, y, maxWidth, color, hovered, scrollTicks, centered, DEFAULT_ELLIPSIS);
+    }
+
+    /** 超宽文本悬停时往返滚动，平时用指定尾缀截断。 */
+    public static void drawWithEllipsis(GuiGraphics graphics, Font font, String text,
+                                        int x, int y, int maxWidth, int color,
+                                        boolean hovered, int scrollTicks, boolean centered, String ellipsis) {
+        if (maxWidth <= 0) return;
+        drawWithEllipsis(graphics, font, text, font.width(text), x, y, maxWidth, color,
+                hovered, scrollTicks, centered, ellipsis);
+    }
+
+    /** 使用同字体和语言下已测得的宽度，按默认尾缀绘制。 */
+    public static void drawWithEllipsis(GuiGraphics graphics, Font font, String text, int textWidth,
+                                        int x, int y, int maxWidth, int color,
+                                        boolean hovered, int scrollTicks, boolean centered) {
+        drawWithEllipsis(graphics, font, text, textWidth, x, y, maxWidth, color,
+                hovered, scrollTicks, centered, DEFAULT_ELLIPSIS);
+    }
+
+    /** 使用已测宽度和指定尾缀，静止文本按截断后的宽度对齐。 */
+    public static void drawWithEllipsis(GuiGraphics graphics, Font font, String text, int textWidth,
+                                        int x, int y, int maxWidth, int color,
+                                        boolean hovered, int scrollTicks, boolean centered, String ellipsis) {
+        if (maxWidth <= 0) return;
+        if (textWidth > maxWidth) {
+            if (hovered) {
+                draw(graphics, font, Component.literal(text).getVisualOrderText(), textWidth,
+                        x, y, maxWidth, color, true, scrollTicks);
+                return;
+            }
+            text = trimOverflowing(font, text, maxWidth, ellipsis);
+            if (centered) textWidth = font.width(text);
+        }
+        graphics.drawString(font, text, centered ? x + (maxWidth - textWidth) / 2 : x, y, color, false);
     }
 
     // 起点与终点分别停顿，再以连续像素位移往返，避免整字符截取产生跳动。

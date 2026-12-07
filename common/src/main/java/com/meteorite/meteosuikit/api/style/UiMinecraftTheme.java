@@ -15,6 +15,10 @@ public final class UiMinecraftTheme implements UiStyleSource {
     private static final ResourceLocation SLIDER_HIGHLIGHTED = sprite("slider_highlighted");
     private static final ResourceLocation HANDLE = sprite("slider_handle");
     private static final ResourceLocation HANDLE_HIGHLIGHTED = sprite("slider_handle_highlighted");
+    private static final UiSurfaceStyle COLORS = UiSurfaceStyle.MINECRAFT;
+    private static final UiTextScheme TEXT_SCHEME = new UiTextScheme(
+            COLORS.headerText(), COLORS.text(), COLORS.secondaryText(), COLORS.disabledText(),
+            UiTextScheme.DARK.positive(), UiTextScheme.DARK.negative(), UiTextScheme.DARK.accent());
     private static final UiControlStyle CONTROL = new UiControlStyle(0xFF777777, 0xFF999999, 0xFF555555,
             0xFF888888, 0xFF444444, 0xFFFFFFFF, 0xFF000000, 0xFF808080);
     private static final UiControlStyle LABEL = new UiControlStyle(0, 0, 0, 0, 0, 0xFFFFFFFF, 0xFF000000, 0xFF808080);
@@ -62,7 +66,7 @@ public final class UiMinecraftTheme implements UiStyleSource {
 
     private static EnumMap<UiSurfaceRole, UiSurfaceSkin> createSurfaces() {
         EnumMap<UiSurfaceRole, UiSurfaceSkin> skins = new EnumMap<>(UiSurfaceRole.class);
-        UiSurfaceStyle colors = UiSurfaceStyle.MINECRAFT;
+        UiSurfaceStyle colors = COLORS;
         for (UiSurfaceRole role : UiSurfaceRole.values()) {
             skins.put(role, switch (role) {
                 case WINDOW -> UiSurfaceSkin.gradient(0x9C1A1D23, 0xA8121418, colors.panelBorder());
@@ -89,6 +93,8 @@ public final class UiMinecraftTheme implements UiStyleSource {
 
     private UiMinecraftTheme() { }
     private static ResourceLocation sprite(String name) { return ResourceLocation.withDefaultNamespace("widget/" + name); }
+    /** 标题、正文、标签和提示文字沿用原版表面的对应色。 */
+    @Override public UiTextScheme textScheme() { return TEXT_SCHEME; }
     @Override public UiSurfaceSkin surfaceSkin(UiSurfaceRole role) { return surfaceSkins.get(role); }
     @Override public UiControlStyle controlStyle(UiControlRole role) { return role == UiControlRole.LABEL ? LABEL : CONTROL; }
     @Override public UiControlSkin controlSkin(UiControlRole role) { return role == UiControlRole.LABEL ? LABEL_SKIN : BUTTON_SKIN; }

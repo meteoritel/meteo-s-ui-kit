@@ -10,11 +10,14 @@ public final class ContractRunner {
         Map<String, Runnable> contracts = new LinkedHashMap<>();
         contracts.put("theme", ThemeContract::run);
         contracts.put("geometry", GeometryContract::run);
+        contracts.put("render", RenderContract::run);
+        contracts.put("control", ControlContract::run);
         contracts.put("input", InputContract::run);
         contracts.put("scroll", ScrollContract::run);
         contracts.put("text", TextContract::run);
         contracts.put("tooltip", TooltipContract::run);
         contracts.put("root", RootContract::run);
+        contracts.put("screen-modal", ScreenModalContract::run);
         contracts.put("lightbox", LightboxContract::run);
         for (String name : args.length == 0 ? contracts.keySet().toArray(String[]::new) : args) {
             Runnable contract = contracts.get(name);

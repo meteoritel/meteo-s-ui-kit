@@ -8,8 +8,14 @@ import com.meteorite.meteosuikit.api.style.UiMinecraftTheme;
 import com.meteorite.meteosuikit.api.style.UiStyleSource;
 import com.meteorite.meteosuikit.api.style.UiThemeContext;
 import com.meteorite.meteosuikit.api.style.UiThemes;
+import com.meteorite.meteosuikit.api.text.TextScroll;
 import com.meteorite.meteosuikit.api.text.UiTextEditSession;
+import com.meteorite.meteosuikit.api.text.UiTextMetrics;
+import java.util.List;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
 
 final class TextContract extends ContractSupport {
@@ -41,5 +47,69 @@ final class TextContract extends ContractSupport {
         flatSingleLine();
         var mixed = new UiTextEditSession.Snapshot("a\uD83D\uDE00\u05D0", 2, 4);
         check(mixed.cursor() == 1 && mixed.anchor() == 4, "saved UTF-16 selection snaps inside a surrogate pair");
+        ellipsis();
+        metrics();
+    }
+
+    private static void ellipsis() {
+        MetricFont font = new MetricFont();
+        String text = "abcdef";
+        check(TextScroll.trimToWidth(font, text, 24).equals("a..."), "three-argument trimming retains ASCII dots");
+        check(TextScroll.trimToWidth(font, text, 18).equals("abc"), "legacy exact suffix width uses plain prefix");
+        check(TextScroll.trimToWidth(font, text, 24, "~").equals("abc~"), "custom suffix gets its own width");
+        check(TextScroll.trimToWidth(font, text, 6, ">>").equals("a"), "oversize suffix falls back to prefix");
+        check(TextScroll.trimToWidth(font, text, 0, "~").isEmpty(), "zero width trims to empty");
+        check(TextScroll.trimToWidth(font, text, 36, "~").equals(text), "text fitting the viewport keeps its suffix-free form");
+
+        int color = 0xFF123456;
+        RecordingGraphics graphics = new RecordingGraphics();
+        TextScroll.drawWithEllipsis(graphics, font, text, 10, 20, 27, color, false, 0, true);
+        check(graphics.texts.equals(List.of(new RecordingGraphics.Text("abc…", 11, 20, color, false)))
+                && graphics.scissorCalls == 0, "stationary default ellipsis is centered using the fitted width");
+        graphics.reset();
+        TextScroll.drawWithEllipsis(graphics, font, text, 36, 10, 20, 27, color, false, 0, false, ">");
+        check(graphics.texts.equals(List.of(new RecordingGraphics.Text("abc>", 10, 20, color, false))),
+                "measured-width overload draws custom suffix");
+        graphics.reset();
+        TextScroll.drawWithEllipsis(graphics, font, text, 10, 20, 27, color, true, 80, true);
+        check(graphics.texts.getFirst().text().equals(text) && graphics.scissorCalls == 1 && graphics.clips == 0,
+                "hovering draws the full text through a balanced scroll clip");
+    }
+
+    private static void metrics() {
+        UiTextMetrics metrics = new UiTextMetrics();
+        MetricFont font = new MetricFont();
+        String text = "abcdef";
+        var measured = metrics.measure(font, text);
+        var fitted = metrics.fit(text, 24, font, "~");
+        check(measured.equals(new UiTextMetrics.Measured(text, 36))
+                && fitted.equals(new UiTextMetrics.Measured("abc~", 24)), "cache returns text and pixel widths");
+        check(metrics.measure(font, text) == measured && metrics.fit(text, 24, font, "~") == fitted
+                && metrics.fit(text, 24, font).text().equals("abc…"), "cache reuses results and keys fitting by suffix");
+
+        MetricFont replacement = new MetricFont();
+        var newMeasure = metrics.measure(replacement, text);
+        var newFit = metrics.fit(text, 24, replacement, "~");
+        check(newMeasure != measured && newFit != fitted, "font identity invalidates both caches");
+
+        Language previous = Language.getInstance();
+        Language.inject(new Language() {
+            @Override public String getOrDefault(String key, String fallback) { return previous.getOrDefault(key, fallback); }
+            @Override public boolean has(String key) { return previous.has(key); }
+            @Override public boolean isDefaultRightToLeft() { return previous.isDefaultRightToLeft(); }
+            @Override public FormattedCharSequence getVisualOrder(FormattedText value) { return previous.getVisualOrder(value); }
+        });
+        try {
+            metrics.beginFrame(replacement);
+            var localizedMeasure = metrics.measure(replacement, text);
+            var localizedFit = metrics.fit(text, 24, replacement, "~");
+            check(localizedMeasure != newMeasure && localizedFit != newFit, "language identity invalidates both caches");
+            metrics.clear();
+            check(metrics.measure(replacement, text) != localizedMeasure
+                    && metrics.fit(text, 24, replacement, "~") != localizedFit,
+                    "explicit clear invalidates both caches with unchanged font and language");
+        } finally {
+            Language.inject(previous);
+        }
     }
 }

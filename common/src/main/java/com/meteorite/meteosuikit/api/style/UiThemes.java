@@ -21,6 +21,7 @@ public final class UiThemes {
         private final EnumMap<UiSurfaceRole, UiSurfaceSkin> surfaces = new EnumMap<>(UiSurfaceRole.class);
         private final EnumMap<UiSliderRole, UiSliderSkin> sliders = new EnumMap<>(UiSliderRole.class);
         private UiSurfaceStyle colors;
+        private UiTextScheme textScheme;
         private UiTooltipSkin tooltip;
         private UiThemeMetrics metrics;
 
@@ -29,6 +30,7 @@ public final class UiThemes {
             for (UiSurfaceRole role : UiSurfaceRole.values()) surfaces.put(role, base.surfaceSkin(role));
             for (UiSliderRole role : UiSliderRole.values()) sliders.put(role, base.sliderSkin(role));
             colors = base.surfaces();
+            textScheme = base.textScheme();
             tooltip = base.tooltipSkin();
             metrics = base.metrics();
         }
@@ -78,6 +80,12 @@ public final class UiThemes {
         /** 修改一个语义组，无需重写整份颜色记录。 */
         public Builder colors(UnaryOperator<UiSurfaceStyle> edit) { return colors(edit.apply(colors)); }
 
+        /** 设置自绘文本的语义色。 */
+        public Builder textScheme(UiTextScheme next) {
+            textScheme = Objects.requireNonNull(next, "textScheme");
+            return this;
+        }
+
         /** 完整提示覆盖在本次调用后生效；后续 colors 会保留其 painter 并更新颜色。 */
         public Builder tooltip(UiTooltipSkin skin) {
             tooltip = Objects.requireNonNull(skin, "skin");
@@ -91,7 +99,8 @@ public final class UiThemes {
 
         /** 复制角色表生成不可变主题；skin 与资源描述本身不可变。 */
         public UiStyleSource build() {
-            return new Theme(Map.copyOf(controls), Map.copyOf(surfaces), Map.copyOf(sliders), colors, tooltip, metrics);
+            return new Theme(Map.copyOf(controls), Map.copyOf(surfaces), Map.copyOf(sliders),
+                    colors, textScheme, tooltip, metrics);
         }
 
         private void recolor(UiSurfaceRole role, int previousFill, int fill, int previousBorder, int border) {
@@ -108,7 +117,7 @@ public final class UiThemes {
 
     private record Theme(Map<UiControlRole, UiControlSkin> controls, Map<UiSurfaceRole, UiSurfaceSkin> backgrounds,
                          Map<UiSliderRole, UiSliderSkin> sliders, UiSurfaceStyle surfaces,
-                         UiTooltipSkin tooltipSkin, UiThemeMetrics metrics) implements UiStyleSource {
+                         UiTextScheme textScheme, UiTooltipSkin tooltipSkin, UiThemeMetrics metrics) implements UiStyleSource {
         @Override public UiControlSkin controlSkin(UiControlRole role) { return controls.get(role); }
         @Override public UiControlStyle controlStyle(UiControlRole role) { return controlSkin(role).style(); }
         @Override public int controlTextColor(UiControlRole role) {

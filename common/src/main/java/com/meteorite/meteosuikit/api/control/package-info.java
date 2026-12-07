@@ -8,9 +8,11 @@
  * <ul>
  *   <li>{@code UiScreenBridge}: library；用途：原版容器组合根的准备、帧与输入接入</li>
  *   <li>{@code LightboxImage}: library；用途：灯箱要展示的一张图：稳定 ID、贴图区域（原始宽高显式给出）与可本地化标题/描述；公开库用途</li>
+ *   <li>{@code UiActions}: library</li>
  *   <li>{@code UiCarousel}: library</li>
  *   <li>{@code UiControl}: library</li>
  *   <li>{@code UiControlGroup}: library；用途：复用控件实例、按层序命中并收集焦点目标；公开库用途</li>
+ *   <li>{@code UiControls}: library</li>
  *   <li>{@code UiFloatingPanel}: library；用途：通用浮动调板：标题栏可拖动、可折叠，支持贴边吸附与贴底抽屉，内容由宿主注入；公开库用途</li>
  *   <li>{@code UiIconStrip}: library</li>
  *   <li>{@code UiIconLightboxContent}: library；用途：任意 UiIcon 的灯箱适配，按目标尺寸重绘并共享缩放与平移；公开库用途</li>
@@ -37,6 +39,7 @@
  *   <li>{@code UiFocusFollow}: library</li>
  *   <li>{@code UiStatefulTarget}: library</li>
  *   <li>{@code UiPaginationState}: library</li>
+ *   <li>{@code UiPageIndicator}: library</li>
  *   <li>{@code UiScrollContainer}: library</li>
  * <li>{@code UiFormBody}: library；组合真实字段的滚动正文与焦点可见</li>
  * </ul>

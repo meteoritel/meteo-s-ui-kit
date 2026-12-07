@@ -108,8 +108,8 @@ final class KitSurfacesExample implements UiWidget, UiLayoutSource {
             @Override public Component next() { return label("history.next"); }
             @Override public Component position(int index, int total) { return Component.translatable(KitShowcaseContent.UI + "showcase.position", index, total); }
             @Override public Component zoomReadout(int percent) { return Component.translatable(KitShowcaseContent.UI + "showcase.image.zoom", percent); }
-        }, image, this::closeImage);
-        lightbox.setTheme(theme);
+        }, image, this::closeImage, UiLightbox.Options.builder()
+                .theme(theme).panLockControlVisible(true).maskClickCloses(true).build());
         lightbox.setText(label("image"), label("image.description"));
         overlayLayers = List.of(lightbox.layer());
         actions.setTheme(theme);

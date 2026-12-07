@@ -84,6 +84,109 @@ public final class UiLightbox implements UiInputTarget, UiLayoutSource {
     private static final int TEXT_ON_DARK = 0xFFF0F0F0;
     private static final int TEXT_ON_LIGHT = 0xFF1A1A1A;
 
+    /** 灯箱的可选配置。空字段沿用当前设置或主题默认值。 */
+    public record Options(
+            @Nullable Supplier<? extends UiStyleSource> theme,
+            @Nullable UiControlStyle style,
+            @Nullable Integer textColor,
+            @Nullable Integer maskColor,
+            @Nullable UiNineSlice surface,
+            @Nullable Map<String, UiIcon> icons,
+            @Nullable Component barHint,
+            @Nullable Boolean maskClickCloses,
+            @Nullable Boolean panLocked,
+            @Nullable Boolean panLockControlVisible) {
+        /** 保存可选配置并复制图标映射。 */
+        public Options {
+            if (icons != null) icons = Map.copyOf(icons);
+        }
+
+        /** 创建初始为空的配置构建器。 */
+        public static Builder builder() { return new Builder(); }
+
+        /** 按需设置灯箱外观和交互选项。 */
+        public static final class Builder {
+            private @Nullable Supplier<? extends UiStyleSource> theme;
+            private @Nullable UiControlStyle style;
+            private @Nullable Integer textColor;
+            private @Nullable Integer maskColor;
+            private @Nullable UiNineSlice surface;
+            private @Nullable Map<String, UiIcon> icons;
+            private @Nullable Component barHint;
+            private @Nullable Boolean maskClickCloses;
+            private @Nullable Boolean panLocked;
+            private @Nullable Boolean panLockControlVisible;
+
+            private Builder() { }
+
+            /** 使用宿主主题。 */
+            public Builder theme(Supplier<? extends UiStyleSource> theme) {
+                this.theme = theme;
+                return this;
+            }
+
+            /** 覆盖控制按钮的结构样式。 */
+            public Builder style(UiControlStyle style) {
+                this.style = style;
+                return this;
+            }
+
+            /** 固定文字色。 */
+            public Builder textColor(int textColor) {
+                this.textColor = textColor;
+                return this;
+            }
+
+            /** 固定遮罩色。 */
+            public Builder maskColor(int maskColor) {
+                this.maskColor = maskColor;
+                return this;
+            }
+
+            /** 设置内容面板的底板。 */
+            public Builder surface(UiNineSlice surface) {
+                this.surface = surface;
+                return this;
+            }
+
+            /** 设置控制栏的图标映射。 */
+            public Builder icons(Map<String, UiIcon> icons) {
+                this.icons = icons;
+                return this;
+            }
+
+            /** 设置控制栏的辅助文案。 */
+            public Builder barHint(Component barHint) {
+                this.barHint = barHint;
+                return this;
+            }
+
+            /** 设置点击遮罩时是否关闭。 */
+            public Builder maskClickCloses(boolean maskClickCloses) {
+                this.maskClickCloses = maskClickCloses;
+                return this;
+            }
+
+            /** 设置内容视口是否锁定平移。 */
+            public Builder panLocked(boolean panLocked) {
+                this.panLocked = panLocked;
+                return this;
+            }
+
+            /** 设置是否显示平移锁定按钮。 */
+            public Builder panLockControlVisible(boolean visible) {
+                this.panLockControlVisible = visible;
+                return this;
+            }
+
+            /** 生成一份配置快照。 */
+            public Options build() {
+                return new Options(theme, style, textColor, maskColor, surface, icons, barHint,
+                        maskClickCloses, panLocked, panLockControlVisible);
+            }
+        }
+    }
+
     /**
      * 宿主提供的本地化文案；kit 自身不持有任何文案 key。
      */
@@ -297,6 +400,12 @@ public final class UiLightbox implements UiInputTarget, UiLayoutSource {
         focus.setSpaceActivates(true);
     }
 
+    /** 创建灯箱并应用已指定的配置项。 */
+    public UiLightbox(Labels labels, Content content, Runnable onClose, Options options) {
+        this(labels, content, onClose);
+        apply(options);
+    }
+
     /**
      * 供宿主选择的稳定输入作用域。
      */
@@ -322,6 +431,20 @@ public final class UiLightbox implements UiInputTarget, UiLayoutSource {
     }
 
     // ---------- 宿主配置 ----------
+
+    /** 应用已指定的配置项，显式文字色优先于结构样式推导的颜色。 */
+    public void apply(Options options) {
+        if (options.theme() != null) setTheme(options.theme());
+        if (options.style() != null) setStyle(options.style());
+        if (options.textColor() != null) setTextColor(options.textColor());
+        if (options.maskColor() != null) setMaskColor(options.maskColor());
+        if (options.surface() != null) setSurface(options.surface());
+        if (options.icons() != null) setIcons(options.icons());
+        if (options.barHint() != null) setBarHint(options.barHint());
+        if (options.maskClickCloses() != null) setMaskClickCloses(options.maskClickCloses());
+        if (options.panLocked() != null) setPanLocked(options.panLocked());
+        if (options.panLockControlVisible() != null) setPanLockControlVisible(options.panLockControlVisible());
+    }
 
     /**
      * 换内容（切换图集或换内容类型）；视口尺寸不变，但会重新求 fit。
