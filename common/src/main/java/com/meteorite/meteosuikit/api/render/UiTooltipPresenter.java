@@ -39,8 +39,19 @@ public final class UiTooltipPresenter {
                                      double pointerX, double pointerY, Supplier<UiTooltipSkin> skin) {
         UiPointer pointer = scope.pointer(pointerX, pointerY);
         if (!pointer.allowsTooltip()) return;
-        UiPointerHit hit = pointer.resolve(scope.content()).hit();
-        if (hit != null) render(graphics, font, hit, skin.get(), (int) pointerX, (int) pointerY);
+        renderResolved(graphics, font, pointer.resolve(scope.content()), skin.get());
+    }
+
+    /** 复用同帧同层已解析的指针。绘制期间布局、焦点或捕获改变时应使用 renderActive。 */
+    public static void renderResolved(GuiGraphics graphics, Font font, UiPointer pointer, UiStyleSource style) {
+        renderResolved(graphics, font, pointer, style.tooltipSkin());
+    }
+
+    /** 仅呈现已解析且允许提示的命中，保留小数坐标直至换算到原版 GUI 空间。 */
+    public static void renderResolved(GuiGraphics graphics, Font font, UiPointer pointer, UiTooltipSkin skin) {
+        if (pointer.allowsTooltip() && pointer.hit() != null) {
+            renderAt(graphics, font, pointer.hit(), skin, pointer.x(), pointer.y());
+        }
     }
 
     /** 使用原版提示外框和指定配色；指针位于当前轴对齐二维 pose 内。 */
@@ -55,11 +66,16 @@ public final class UiTooltipPresenter {
      */
     public static void render(GuiGraphics graphics, Font font, UiPointerHit hit,
                               UiTooltipSkin skin, int pointerX, int pointerY) {
+        renderAt(graphics, font, hit, skin, pointerX, pointerY);
+    }
+
+    private static void renderAt(GuiGraphics graphics, Font font, UiPointerHit hit,
+                                 UiTooltipSkin skin, double pointerX, double pointerY) {
         if (hit.presentation() == null && (hit.tooltip() == null || hit.tooltip().tooltip().isEmpty())) return;
         Matrix4f matrix = graphics.pose().last().pose();
         float scaleX = matrix.m00(), scaleY = matrix.m11();
-        int guiX = Math.round(scaleX * pointerX + matrix.m30());
-        int guiY = Math.round(scaleY * pointerY + matrix.m31());
+        int guiX = (int) Math.round(scaleX * pointerX + matrix.m30());
+        int guiY = (int) Math.round(scaleY * pointerY + matrix.m31());
         graphics.flush();
         graphics.pose().pushPose();
         try {

@@ -168,8 +168,8 @@ public final class UiIconStrip implements UiInteractionSession.Target, UiFocusTa
             Component name = control.accessibleName();
             if (name == null) name = Component.empty();
             UiRect rect = control.bounds();
-            nodes.add(new UiLayoutNode(UiLayoutNode.Kind.CONTROL, rect, name, font.width(name),
-                    rect.width(), control.isEnabled(), true, List.of()));
+            nodes.add(new UiLayoutNode(UiLayoutNode.Kind.CONTROL, rect, name, 0,
+                    UiLayoutNode.UNMEASURED, control.isEnabled(), true, List.of()));
         }
         return nodes;
     }

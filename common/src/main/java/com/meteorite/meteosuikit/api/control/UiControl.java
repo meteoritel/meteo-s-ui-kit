@@ -40,6 +40,9 @@ import java.util.Objects;
  * <p>绘制只在文字或图标确实越出控件矩形时才设置裁剪，未越界时不提交绘制批次。</p>
  */
 public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInteractionSession.Target {
+    private static final int HORIZONTAL_PADDING = 2;
+    private static final int ICON_GAP = 3;
+
     private final UiWidgetShell shell = new UiWidgetShell(this, this::cancelPress);
     private final UiLabelPresentation label;
     private final boolean drawBackground;
@@ -154,10 +157,32 @@ public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInte
     /** 当前标签，可用于旁白与结构化快照。 */
     public Component label() { return label.text(); }
 
+    /** 设置视觉溢出策略，标签、提示与无障碍名称保留完整语义。 */
+    public void setTextOverflow(UiLabelPresentation.Overflow overflow) {
+        label.setOverflow(overflow);
+    }
+
+    private int iconSpace(int textWidth) {
+        if (icon == null) {
+            return 0;
+        }
+        return icon.width() + (textWidth == 0 ? 0 : ICON_GAP);
+    }
+
+    private record ContentBand(int iconX, int textX, int budget) { }
+
+    private ContentBand contentBand(int textWidth) {
+        int leading = iconSpace(textWidth);
+        int centered = (bounds().width() - leading - textWidth) / 2;
+        int start = bounds().x() + Math.max(HORIZONTAL_PADDING, centered);
+        int textX = start + leading;
+        return new ContentBand(start, textX, Math.max(0, bounds().right() - HORIZONTAL_PADDING - textX));
+    }
+
     /** 按同一字体量取标签与图标的期望宽度。 */
     public int preferredWidth(Font font, int padding) {
         int textWidth = label.width(font);
-        return textWidth + (icon == null ? 0 : icon.width() + (textWidth == 0 ? 0 : 3)) + padding * 2;
+        return textWidth + iconSpace(textWidth) + padding * 2;
     }
 
     /** 配置时记录的字体同时用于模态按钮测量与绘制。 */
@@ -169,8 +194,11 @@ public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInte
     /** 当前矩形与可读名称的只读快照。 */
     @Override
     public List<UiLayoutNode> layoutNodes() {
-        return List.of(new UiLayoutNode(UiLayoutNode.Kind.CONTROL, bounds(), accessibleName(), configuredFont == null ? 0 : label.width(configuredFont),
-                bounds().width(), isEnabled(), isVisible(), List.of()).identified(shell.layoutKey(), this));
+        int width = configuredFont == null ? 0 : label.width(configuredFont);
+        int budget = configuredFont == null ? UiLayoutNode.UNMEASURED : contentBand(width).budget();
+        var node = new UiLayoutNode(UiLayoutNode.Kind.CONTROL, bounds(), accessibleName(), width,
+                budget, isEnabled(), isVisible(), List.of());
+        return List.of(node.identified(shell.layoutKey(), this));
     }
 
     /** 更新矩形并同步提示目标，几何变化保持按压会话。 */
@@ -363,17 +391,15 @@ public final class UiControl implements UiButtonWidget, UiStatefulWidget, UiInte
         }
         int iconWidth = icon == null ? 0 : icon.width();
         int iconHeight = icon == null ? 0 : icon.height();
-        int contentWidth = textWidth + (icon == null ? 0 : iconWidth + (textWidth == 0 ? 0 : 3));
-        int x = bounds().x() + Math.max(2, (bounds().width() - contentWidth) / 2);
+        ContentBand band = contentBand(textWidth);
         int iconY = bounds().y() + (bounds().height() - iconHeight) / 2;
-        int textX = icon == null ? x : x + iconWidth + 3;
         int textY = bounds().y() + (bounds().height() - font.lineHeight) / 2;
-        int textMax = Math.max(0, bounds().right() - 2 - textX);
-        boolean clip = needsClip(x, iconY, iconWidth, iconHeight, textX, textY, textWidth, font.lineHeight);
+        boolean clip = needsClip(band.iconX(), iconY, iconWidth, iconHeight,
+                band.textX(), textY, textWidth, font.lineHeight);
         if (clip) UiRenderLayers.enableScissor(graphics, bounds());
         try {
-            if (icon != null) icon.render(graphics, x, iconY, theme);
-            label.render(graphics, font, new UiRect(textX, textY, textMax, font.lineHeight), textColor(), hovered);
+            if (icon != null) icon.render(graphics, band.iconX(), iconY, theme);
+            label.render(graphics, font, new UiRect(band.textX(), textY, band.budget(), font.lineHeight), textColor(), hovered);
         } finally {
             if (clip) UiRenderLayers.disableScissor(graphics);
         }

@@ -4,6 +4,13 @@ import com.meteorite.meteosuikit.api.control.UiControl;
 import com.meteorite.meteosuikit.api.control.UiDocumentLightboxContent;
 import com.meteorite.meteosuikit.api.control.UiDocumentView;
 import com.meteorite.meteosuikit.api.control.UiFormBody;
+import com.meteorite.meteosuikit.api.control.UiWidget;
+import com.meteorite.meteosuikit.api.input.UiFocusTarget;
+import com.meteorite.meteosuikit.api.input.UiPointer;
+import com.meteorite.meteosuikit.api.input.UiPointerHit;
+import java.util.function.Consumer;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import com.meteorite.meteosuikit.api.control.UiOverlay;
 import com.meteorite.meteosuikit.api.control.UiTextArea;
 import com.meteorite.meteosuikit.api.control.UiTextInput;
@@ -23,6 +30,7 @@ import com.meteorite.meteosuikit.api.layout.UiNode;
 import com.meteorite.meteosuikit.api.style.UiMinecraftTheme;
 import com.meteorite.meteosuikit.api.text.TextMeasurer;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.network.chat.Component;
@@ -123,6 +131,7 @@ final class InputContract extends ContractSupport {
     }
     static void formBody() {
         MetricFont font = new MetricFont();
+        compositeRow(font);
         UiFormBody body = new UiFormBody(() -> UiMinecraftTheme.INSTANCE, TextMeasurer.of(font));
         UiTextInput first = new UiTextInput(font, Component.literal("first")).setValue("draft");
         UiTextArea last = new UiTextArea(font, Component.literal("last")).setValue("notes");
@@ -159,6 +168,56 @@ final class InputContract extends ContractSupport {
         body.setBounds(0,0,0,0);check(body.layoutNodes().stream().allMatch(node->node.visibleRect().width()==0),"zero width is clipped");
         body.remove(last);check(body.offset()==0,"shortened body clamps offset");router.close();
     }
+    private static void compositeRow(MetricFont font) {
+        var fields = new UiChildren<UiControl>();
+        for (String name : List.of("top", "middle", "bottom")) {
+            var field = new UiControl();
+            field.setFocusable(true);
+            field.configure(font, Component.literal(name), null, List.of(), () -> { });
+            fields.add(field);
+        }
+        UiWidget section = new UiWidget() {
+            private UiRect bounds;
+            @Override public UiRect bounds() { return bounds; }
+            @Override public void setBounds(int x, int y, int width, int height) {
+                bounds = new UiRect(x, y, width, height);
+                fields.getFirst().setBounds(x, y, width, 20);
+                fields.get(1).setBounds(x, y + (height - 20) / 2, width, 20);
+                fields.getLast().setBounds(x, y + height - 20, width, 20);
+            }
+            @Override public void addFocusTargets(Consumer<UiFocusTarget> out) { fields.addFocusTargets(out); }
+            @Override public UiPointerHit hitTest(double x, double y) {
+                var hit = fields.hitTest(x, y);
+                return hit == null ? null : hit.within(this);
+            }
+            @Override public boolean mousePressed(UiInputContext context) { return fields.mousePressed(context); }
+            @Override public void render(GuiGraphics graphics, Font current, UiPointer pointer) { }
+        };
+        UiFormBody body = new UiFormBody(() -> UiMinecraftTheme.INSTANCE, TextMeasurer.of(font));
+        body.add(Component.empty(), section, 240, UiFormBody.Reveal.FOCUSED_CONTROL);
+        body.setBounds(15, 37, 160, 60);
+        var router = new UiInputRouter();
+        var scope = new UiInputScope(body);
+        scope.focus().setListener((previous, current) -> body.reveal(current));
+        router.select(scope);
+        scope.refreshFocus();
+        for (int index : List.of(0, 1, 2, 1, 0)) {
+            int modifiers = index < fields.indexOf(scope.focus().focused()) ? GLFW.GLFW_MOD_SHIFT : 0;
+            router.keyPressed(GLFW.GLFW_KEY_TAB, 0, modifiers);
+            var field = fields.get(index);
+            check(field.isFocusVisible() && field.bounds().intersect(body.bounds()).equals(field.bounds()),
+                    "keyboard navigation reveals the complete child in either direction");
+        }
+        var middle = fields.get(1);
+        int offset = body.offset() + middle.bounds().y() - body.bounds().bottom() + 5;
+        body.setOffset(offset);
+        var press = at(scope, middle.bounds().x() + 2, middle.bounds().y() + 2);
+        check(router.mousePressed(press) && middle.isFocused() && !middle.isFocusVisible()
+                && body.offset() == offset, "partly visible child stays in place during pointer focus");
+        router.mouseReleased(press);
+        router.close();
+    }
+
     private static void replaceMembers() {
         MetricFont font = new MetricFont();
         AtomicInteger actions = new AtomicInteger();
@@ -181,6 +240,16 @@ final class InputContract extends ContractSupport {
         router.select(scope);
         scope.refreshFocus();
         router.mousePressed(at(scope, 5, 5));
+        long revision = page.focusRevision();
+        router.replaceChildren(scope, page, List.of(oldPage));
+        check(page.focusRevision() == revision && oldPage.isFocused() && scope.interaction().owns(oldPage),
+                "identical children retain focus, revision and pending press");
+        try {
+            router.replaceChildren(scope, page, Collections.singletonList(null));
+            throw new AssertionError("null child accepted");
+        } catch (NullPointerException expected) {
+            check(scope.interaction().owns(oldPage), "invalid replacement keeps the current session");
+        }
         router.replaceChildren(scope, page, List.of(newPage));
         router.mouseReleased(at(scope, 5, 5));
         check(actions.get() == 0 && !oldPage.isFocused(), "removed page does not receive late release");

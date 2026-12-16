@@ -109,7 +109,7 @@ public final class UiDocumentView implements UiStatefulWidget, UiLayoutSource, U
     /** {@inheritDoc} */
     @Override public List<UiLayoutNode> layoutNodes() {
         layoutDocument();
-        return List.of(new UiLayoutNode(UiLayoutNode.Kind.FRAME, bounds(), name, 0, bounds().width(), isEnabled(), isVisible(),
+        return List.of(new UiLayoutNode(UiLayoutNode.Kind.FRAME, bounds(), name, 0, UiLayoutNode.UNMEASURED, isEnabled(), isVisible(),
                 document.screenLayoutNodes().stream().map(this::toScreen).toList()).identified(shell.layoutKey(), this));
     }
     private UiLayoutNode toScreen(UiLayoutNode node) {
@@ -119,12 +119,11 @@ public final class UiDocumentView implements UiStatefulWidget, UiLayoutSource, U
                 node.text(), node.textWidth(), node.textBudget(), node.enabled(), node.visible(),
                 node.children().stream().map(this::toScreen).toList(), node.key(),
                 new UiRect(bounds().x() + clip.x(), bounds().y() + clip.y() - offset(), clip.width(), clip.height()),
-                node.target()).clippedTo(bounds());
+                node.target(), node.clipped()).clippedTo(bounds());
     }
     /** {@inheritDoc} */
     @Override public void render(GuiGraphics graphics, Font font, UiPointer incoming) {
         if (!isVisible()) return;
-        layoutDocument();
         UiPointer pointer = incoming.forTarget(this).restrict(isEnabled() && !scroll.hitScrollbar(incoming.x(), incoming.y()));
         UiPointer local = pointer.withPosition(scroll.toContentX(pointer.x()), scroll.toContentY(pointer.y()));
         scroll.push(graphics);

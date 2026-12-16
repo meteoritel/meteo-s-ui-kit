@@ -7,6 +7,7 @@ import com.meteorite.meteosuikit.api.geometry.UiRect;
 import com.meteorite.meteosuikit.api.input.UiInputScope;
 import com.meteorite.meteosuikit.api.input.UiInputTarget;
 import com.meteorite.meteosuikit.api.input.UiPointer;
+import com.meteorite.meteosuikit.api.input.UiPointerHit;
 import com.meteorite.meteosuikit.api.render.UiRenderLayers;
 import com.meteorite.meteosuikit.api.style.UiStyleSource;
 import com.meteorite.meteosuikit.api.style.UiSurfaceRole;
@@ -24,10 +25,24 @@ import org.lwjgl.glfw.GLFW;
 final class ScreenModalContract extends ContractSupport {
     static void run() {
         ModalScreen screen = new ModalScreen();
+        check(!screen.hasCommittedLayout() && screen.inspectPointerHit(1, 1) == null && screen.phases.isEmpty(),
+                "no implicit initial preparation");
         RecordingGraphics graphics = new RecordingGraphics();
         screen.render(graphics, 0, 0, 0);
         check(screen.active() == screen.page && !screen.hasModal(), "empty installed stack leaves the page active");
 
+        screen.window.setGuiScale(1.5);
+        screen.render(graphics, 7, 5, 0);
+        int phaseCount = screen.phases.size();
+        for (int query = 0; query < 3; query++) {
+            var hit = screen.inspectPointerHit(7, 5);
+            check(screen.hasCommittedLayout() && screen.activeInputScope() == screen.page && hit.owns(screen.page.content()),
+                    "committed page is observable");
+            check(hit.x() == screen.drawX && hit.y() == screen.drawY && hit.x() == 10.5 && hit.y() == 7.5,
+                    "fractional render and inspection use the same transform");
+        }
+        check(screen.phases.size() == phaseCount, "repeated inspection leaves page preparation untouched");
+        screen.window.setGuiScale(2);
         List<String> closed = new ArrayList<>();
         UiModal under = screen.open("under", closed);
         UiModal over = screen.open("over", closed);
@@ -47,9 +62,15 @@ final class ScreenModalContract extends ContractSupport {
                 "screen frame drives modal preparation after the page and before layout");
         check(screen.viewport().scale() == .5 && screen.stack.bounds().equals(new UiRect(0, 0, 160, 120)),
                 "installed stack uses the logical viewport under GUI scaling");
+        int beforeQuery = screen.phases.size();
+        var modalHit = screen.inspectPointerHit(2, 2);
+        check(screen.activeInputScope() == over.inputScope() && modalHit.owns(over) && !modalHit.owns(under)
+                && screen.phases.size() == beforeQuery, "inspection respects modal priority without preparing either layer");
         int fullAlpha = screen.stackTheme.surfaces().modalDim() >>> 24;
         check(maskAlpha(graphics) == fullAlpha / UiModalStack.FADE_TICKS, "render advances fade by one tick");
         screen.window.setWidth(120);
+        screen.resize(headlessMinecraft(), 60, 60);
+        check(!screen.hasCommittedLayout() && screen.inspectPointerHit(2, 2) == null, "resize invalidates old geometry");
         screen.render(new RecordingGraphics(), 0, 0, 0);
         check(screen.stack.bounds().equals(new UiRect(0, 0, 120, 120))
                 && over.bounds().intersect(screen.stack.bounds()).equals(over.bounds()),
@@ -62,6 +83,7 @@ final class ScreenModalContract extends ContractSupport {
         screen.open("one", closed);
         screen.open("two", closed);
         screen.removed();
+        check(!screen.hasCommittedLayout() && screen.inspectPointerHit(1, 1) == null, "closed screen stays unreadable");
         check(screen.stack.isEmpty() && screen.active() == null
                 && closed.equals(List.of("over", "under", "two", "one")),
                 "screen removal clears the installed stack top-down and leaves input detached");
@@ -75,7 +97,13 @@ final class ScreenModalContract extends ContractSupport {
     private static final class ModalScreen extends UiScreen {
         private final MetricFont metricFont = new MetricFont();
         private final List<String> phases = new ArrayList<>();
-        private final UiInputScope page = new UiInputScope(new UiInputTarget() { });
+        private double drawX;
+        private double drawY;
+        private final UiInputScope page = new UiInputScope(new UiInputTarget() {
+            @Override public UiPointerHit hitTest(double x, double y) {
+                return UiPointerHit.leaf(this, x, y);
+            }
+        });
         private final Window window = allocateWithoutConstructor(Window.class);
         private final UiStyleSource stackTheme = UiThemes.builder()
                 .surface(UiSurfaceRole.WINDOW, UiSurfaceSkin.fill(0xFF102030)).build();
@@ -111,13 +139,16 @@ final class ScreenModalContract extends ContractSupport {
             return ScreenModalContract.maskAlpha(graphics);
         }
 
+        @Override protected void repositionElements() { }
         @Override protected int minimumUiWidth() { return 120; }
         @Override protected int minimumUiHeight() { return 90; }
         @Override protected UiInputScope inputScope() { return page; }
         @Override protected void prepareUi() { phases.add("page"); }
         @Override protected void layoutUi() { phases.add("layout"); }
         @Override protected void advanceUiFrame() { phases.add("advance"); }
-        @Override protected void renderUi(GuiGraphics graphics, int x, int y, float delta) {
+        @Override protected void renderUi(GuiGraphics graphics, double x, double y, float delta) {
+            drawX = x;
+            drawY = y;
             phases.add("render");
             stack.render(graphics, metricFont, UiPointer.at(x, y));
         }

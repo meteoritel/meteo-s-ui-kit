@@ -16,6 +16,7 @@ import com.meteorite.meteosuikit.api.render.UiIcon;
 import com.meteorite.meteosuikit.api.render.UiLayer;
 import com.meteorite.meteosuikit.api.render.UiNineSlice;
 import com.meteorite.meteosuikit.api.render.UiRenderLayers;
+import com.meteorite.meteosuikit.api.render.UiTooltipPresenter;
 import com.meteorite.meteosuikit.api.style.UiControlStyle;
 import com.meteorite.meteosuikit.api.style.UiStyleSource;
 import com.meteorite.meteosuikit.api.style.UiMinecraftTheme;
@@ -608,7 +609,10 @@ public final class UiLightbox implements UiInputTarget, UiLayoutSource {
                     new UiRect(panelX - 6, panelY - 6, panelWidth + 12, panelHeight + 12));
             UiRenderLayers.draw(graphics, UiRenderLayers.CONTENT, () -> content.render(graphics, font, pointer));
             UiRenderLayers.draw(graphics, UiRenderLayers.FOREGROUND, () -> renderForeground(graphics, font, pointer));
-            renderTooltip(graphics, font, pointer);
+            // 内容可在绘制期完成画布布局与焦点滚入，提示使用此时的命中。
+            if (pointer.allowsTooltip()) {
+                UiTooltipPresenter.renderActive(graphics, font, inputScope, pointer.x(), pointer.y(), theme.get());
+            }
         });
     }
 
@@ -628,10 +632,6 @@ public final class UiLightbox implements UiInputTarget, UiLayoutSource {
         }
         renderBar(graphics, font);
         controls.render(graphics, font, pointer);
-    }
-
-    private void renderTooltip(GuiGraphics graphics, Font font, UiPointer pointer) {
-        controls.renderTooltip(graphics, font, pointer);
     }
 
     // 底部控制栏：左侧图集导航与页码、右侧缩放读数与缩放/适应窗口按钮；内容视口在它上方，因此不会被覆盖。
@@ -752,12 +752,19 @@ public final class UiLightbox implements UiInputTarget, UiLayoutSource {
         layoutBar(font);
     }
 
-    /** 导出与绘制共用的面板、视口、文字读数和实际控件几何。 */
+    /** 只导出已准备的几何，避免查询触发延迟适配、控件重排或焦点变化。 */
     @Override public List<UiLayoutNode> layoutNodes() {
-        if (font == null) return List.of();
-        layout(font);
+        if (font == null || dirty) {
+            return List.of();
+        }
+        List<UiLayoutNode> contentNodes = List.of();
+        if (content instanceof UiLayoutSource source) {
+            contentNodes = source.layoutNodes().stream().map(node -> node.clippedTo(viewport)).toList();
+        }
+
         List<UiLayoutNode> children = new ArrayList<>();
-        children.add(new UiLayoutNode(UiLayoutNode.Kind.FRAME, viewport, Component.empty(), 0, 0, true, true, List.of()));
+        children.add(new UiLayoutNode(UiLayoutNode.Kind.FRAME, viewport, Component.empty(), 0,
+                UiLayoutNode.UNMEASURED, true, true, contentNodes));
         if (title != null) children.add(textNode(font, titleRect, Component.literal(titleText)));
         if (description != null) children.add(textNode(font, descriptionRect, Component.literal(descriptionText)));
         if (positionRect.width() > 0) children.add(textNode(font, positionRect, positionText));
@@ -765,7 +772,7 @@ public final class UiLightbox implements UiInputTarget, UiLayoutSource {
         if (barHint != null && hintRect.width() > 0) children.add(textNode(font, hintRect, barHint));
         controls.controls().forEach(control -> children.addAll(control.layoutNodes()));
         return List.of(new UiLayoutNode(UiLayoutNode.Kind.MODAL, new UiRect(panelX, panelY, panelWidth, panelHeight),
-                title, 0, 0, true, true, children));
+                title, 0, UiLayoutNode.UNMEASURED, true, true, children));
     }
 
     private static UiLayoutNode textNode(Font font, UiRect rect, Component text) {

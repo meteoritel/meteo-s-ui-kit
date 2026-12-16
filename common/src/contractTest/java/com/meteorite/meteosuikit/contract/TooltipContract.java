@@ -88,7 +88,8 @@ final class TooltipContract extends ContractSupport {
         router.mousePressed(at(scope, 3, 4));
         check(scope.interaction().owns(control), "pressed control owns pointer capture");
         UiTooltipPresenter.renderActive(graphics, font, scope, 3, 4, skin);
-        check(graphics.texts.isEmpty() && graphics.fills.isEmpty(), "pointer capture suppresses the active tooltip");
+        UiTooltipPresenter.renderResolved(graphics, font, scope.pointer(3, 4).resolve(control), skin);
+        check(graphics.texts.isEmpty() && graphics.fills.isEmpty(), "pointer capture suppresses both tooltip paths");
         router.mouseReleased(at(scope, 3, 4));
 
         var spec = UiRichTooltipSpec.builder().line(Component.literal("Rich")).build();
@@ -96,6 +97,23 @@ final class TooltipContract extends ContractSupport {
         UiTooltipPresenter.renderActive(graphics, font, scope, 3, 4, theme);
         check(graphics.texts.stream().map(RecordingGraphics.Text::text).toList().equals(List.of("Rich")),
                 "control presentation overrides fallback via the active scope");
+        var activeTexts = List.copyOf(graphics.texts);
+        graphics.reset();
+        var pointer = scope.pointer(3, 4).resolve(control);
+        UiTooltipPresenter.renderResolved(graphics, font, pointer.restrict(false), theme);
+        UiTooltipPresenter.renderResolved(graphics, font, UiPointer.at(3, 4), theme);
+        check(graphics.texts.isEmpty(), "blocked and unresolved pointers stay silent");
+        UiTooltipPresenter.renderResolved(graphics, font, pointer, theme);
+        check(graphics.texts.equals(activeTexts), "same-frame pointer preserves the active presentation");
+
+        graphics.reset();
+        graphics.pose().pushPose();
+        graphics.pose().scale(2, 2, 1);
+        control.setTooltipPresentation((g, f, x, y) -> g.drawString(f, "point", x, y, -1, false));
+        UiTooltipPresenter.renderResolved(graphics, font, scope.pointer(3.5, 4.5).resolve(control), skin);
+        check(graphics.texts.getFirst().x() == 7 && graphics.texts.getFirst().y() == 9,
+                "round only after applying the GUI transform");
+        graphics.pose().popPose();
         graphics.reset();
         control.setTooltipPresentation(null);
         UiTooltipPresenter.renderActive(graphics, font, scope, 3, 4, skin);

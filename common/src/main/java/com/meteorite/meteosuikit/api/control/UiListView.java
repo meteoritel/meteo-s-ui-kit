@@ -134,10 +134,10 @@ public final class UiListView<T> implements UiStatefulWidget, UiLayoutSource {
         for (int index = 0; index < items.size(); index++) {
             UiRect visible = visibleRowBounds(index);
             if (visible == null || visible.width() <= 0) continue;
-            rows.add(new UiLayoutNode(UiLayoutNode.Kind.ROW, rowBounds(index), Component.empty(), 0, 0,
+            rows.add(new UiLayoutNode(UiLayoutNode.Kind.ROW, rowBounds(index), Component.empty(), 0, UiLayoutNode.UNMEASURED,
                     isEnabled(), true, List.of(), Objects.requireNonNull(itemKey.apply(items.get(index))), visible, this));
         }
-        return List.of(new UiLayoutNode(UiLayoutNode.Kind.LIST, bounds(), emptyMessage, 0, 0,
+        return List.of(new UiLayoutNode(UiLayoutNode.Kind.LIST, bounds(), emptyMessage, 0, UiLayoutNode.UNMEASURED,
                 isEnabled(), true, rows, shell.layoutKey(), bounds(), this));
     }
 

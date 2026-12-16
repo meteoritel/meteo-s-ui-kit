@@ -55,6 +55,8 @@ final class GeometryContract extends ContractSupport {
         check(hitDocument.hit(35,16)==null,"continuation bounding whitespace does not hit");
         UiDocument single = new UiDocument(measurer,false); single.setViewport(0,0,40,100); single.setContent(List.of(row("very long single line",action)));
         check(single.layoutNodes().getFirst().clipped(),"hover mode keeps natural width diagnostic");
+        single.transform().zoomBy(-1, 0, 0);
+        check(single.screenLayoutNodes().getFirst().clipped(), "document zoom keeps the logical diagnostic");
         single.setTextOverflow(UiDocument.TextOverflow.WRAP); single.setViewport(0,0,1,1000); check(single.contentHeight()>9,"narrow layout advances");
     }
     static void modalViewport() {

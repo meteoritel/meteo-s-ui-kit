@@ -1,11 +1,17 @@
 package com.meteorite.meteosuikit.contract;
 
 import com.meteorite.meteosuikit.api.control.UiActions;
+import com.meteorite.meteosuikit.api.control.UiControl;
 import com.meteorite.meteosuikit.api.control.UiControls;
 import com.meteorite.meteosuikit.api.control.UiPageIndicator;
 import com.meteorite.meteosuikit.api.control.UiPaginationState;
 import com.meteorite.meteosuikit.api.control.UiProgressBar;
 import com.meteorite.meteosuikit.api.geometry.UiRect;
+import com.meteorite.meteosuikit.api.geometry.UiViewport;
+import com.meteorite.meteosuikit.api.layout.UiLayoutNode;
+import com.meteorite.meteosuikit.api.text.UiLabelPresentation;
+import net.minecraft.client.gui.Font;
+import net.minecraft.util.FormattedCharSequence;
 import com.meteorite.meteosuikit.api.input.UiInputRouter;
 import com.meteorite.meteosuikit.api.input.UiInputScope;
 import com.meteorite.meteosuikit.api.input.UiPointer;
@@ -23,9 +29,70 @@ import org.lwjgl.glfw.GLFW;
 final class ControlContract extends ContractSupport {
     static void run() {
         controlFactories();
+        textBands();
         progress();
         pageIndicator();
         clientActions();
+    }
+
+    private static void textBands() {
+        var font = new MetricFont();
+        var button = new UiControl();
+        button.setStyle(button.style());
+        var unmeasured = button.layoutNodes().getFirst();
+        check(unmeasured.textBudget() == -1 && !unmeasured.clipped(), "unconfigured controls have no measurement");
+        var label = Component.literal("a").append(Component.literal("bcdef")
+                .withStyle(style -> style.withBold(true).withItalic(true).withColor(0x123456)));
+        button.configure(font, label, null, List.of(), null);
+        button.setBounds(0, 0, 40, 18);
+        var exact = button.layoutNodes().getFirst();
+        check(exact.textBudget() == 36 && !exact.clipped(), "plain text fits inside both insets");
+        button.setBounds(0, 0, 39, 18);
+        var over = button.layoutNodes().getFirst();
+        for (double scale : List.of(0.35, 1.0, 1.5)) {
+            var viewport = new UiViewport(scale, 200, 200, new UiRect(0, 0, 400, 400));
+            var projected = exact.projected(viewport);
+            check(!projected.clipped() && projected.textBudget() == projected.textWidth(), "rounding preserves a fit");
+            check(over.projected(viewport).clipped(), "rounding preserves a logical overflow");
+            check(unmeasured.projected(viewport).textBudget() == UiLayoutNode.UNMEASURED, "sentinel survives projection");
+        }
+
+        var icon = new UiIcon.Rendered(8, 8, (graphics, rect) -> { });
+        button.configure(font, label, icon, List.of(label), null);
+        var node = button.layoutNodes().getFirst();
+        check(node.textBudget() == 24 && node.clipped(), "icon and gap reduce text capacity");
+        var graphics = new RecordingGraphics() {
+            @Override public int drawString(Font current, FormattedCharSequence text, int x, int y, int color, boolean shadow) {
+                text.accept((index, style, code) -> {
+                    if (code == 'b') {
+                        check(style.isBold() && style.isItalic() && style.getColor().getValue() == 0x123456,
+                                "shortened label keeps nested style");
+                    }
+                    return true;
+                });
+                return super.drawString(current, text, x, y, color, shadow);
+            }
+        };
+        var outside = UiPointer.at(-1, -1);
+        var inside = UiPointer.at(2, 2);
+        button.render(graphics, font, outside);
+        check(graphics.texts.getLast().text().equals("abcdef") && graphics.scissorCalls == 1, "default uses clipping");
+        button.setTextOverflow(UiLabelPresentation.Overflow.ELLIPSIS);
+        button.render(graphics, font, inside);
+        check(graphics.texts.getLast().text().equals("abc…") && graphics.texts.getLast().x() == 13, "static styled ellipsis");
+        button.setTextOverflow(UiLabelPresentation.Overflow.ELLIPSIS_SCROLL);
+        button.setBounds(0, 0, 33, 18);
+        button.render(graphics, font, outside);
+        check(graphics.texts.getLast().text().equals("ab…"), "new budget invalidates cached prefix");
+        button.render(graphics, font, inside);
+        check(graphics.texts.getLast().text().equals("abcdef"), "hover scrolls full content");
+        check(button.label().equals(label) && button.accessibleName().equals(label)
+                && button.layoutNodes().getFirst().text().equals(label), "semantic text stays complete");
+        for (int width : List.of(0, 3, 15)) {
+            button.setBounds(0, 0, width, 18);
+            var narrow = button.layoutNodes().getFirst();
+            check(narrow.textBudget() == 0 && narrow.clipped(), "zero capacity is measured");
+        }
     }
 
     private static void controlFactories() {

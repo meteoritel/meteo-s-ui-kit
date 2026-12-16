@@ -43,6 +43,19 @@ import java.util.function.Consumer;
 
 /** 文档、浮板与图片灯箱的本地装配；所有输入和诊断取自实际内容实例。 */
 final class KitSurfacesExample implements UiWidget, UiLayoutSource {
+    static final UiLightbox.Labels IMAGE_LABELS = new UiLightbox.Labels() {
+        @Override public Component panLock() { return label("image.pan_lock"); }
+        @Override public Component panUnlock() { return label("image.pan_unlock"); }
+        @Override public Component close() { return label("image.close"); }
+        @Override public Component zoomIn() { return label("image.in"); }
+        @Override public Component zoomOut() { return label("image.out"); }
+        @Override public Component fit() { return label("image.fit"); }
+        @Override public Component previous() { return label("history.back"); }
+        @Override public Component next() { return label("history.next"); }
+        @Override public Component position(int index, int total) { return Component.translatable(KitShowcaseContent.UI + "showcase.position", index, total); }
+        @Override public Component zoomReadout(int percent) { return Component.translatable(KitShowcaseContent.UI + "showcase.image.zoom", percent); }
+    };
+
     private static final int GUTTER = 12;
     private static final int STATE_LINES = 2;
     private static final int ACTION_COLUMNS = 5;
@@ -97,18 +110,7 @@ final class KitSurfacesExample implements UiWidget, UiLayoutSource {
         iconContent = new UiIconLightboxContent(scaledIcon(texture), theme);
         canvas = KitDocumentLightboxContent.create(font, theme);
         activeContent = image;
-        lightbox = new UiLightbox(new UiLightbox.Labels() {
-            @Override public Component panLock() { return label("image.pan_lock"); }
-            @Override public Component panUnlock() { return label("image.pan_unlock"); }
-            @Override public Component close() { return label("image.close"); }
-            @Override public Component zoomIn() { return label("image.in"); }
-            @Override public Component zoomOut() { return label("image.out"); }
-            @Override public Component fit() { return label("image.fit"); }
-            @Override public Component previous() { return label("history.back"); }
-            @Override public Component next() { return label("history.next"); }
-            @Override public Component position(int index, int total) { return Component.translatable(KitShowcaseContent.UI + "showcase.position", index, total); }
-            @Override public Component zoomReadout(int percent) { return Component.translatable(KitShowcaseContent.UI + "showcase.image.zoom", percent); }
-        }, image, this::closeImage, UiLightbox.Options.builder()
+        lightbox = new UiLightbox(IMAGE_LABELS, image, this::closeImage, UiLightbox.Options.builder()
                 .theme(theme).panLockControlVisible(true).maskClickCloses(true).build());
         lightbox.setText(label("image"), label("image.description"));
         overlayLayers = List.of(lightbox.layer());

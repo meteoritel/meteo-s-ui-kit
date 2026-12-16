@@ -12,6 +12,7 @@ import com.mojang.blaze3d.platform.Window;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.GuiGraphics;
 import org.jetbrains.annotations.NotNull;
@@ -63,9 +64,33 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
                 minimumUiWidth(), minimumUiHeight());
     }
 
+    /** 本次打开或尺寸重建后已完成准备、布局与选域，卸载期间及卸载后返回 false。 */
+    public final boolean hasCommittedLayout() {
+        return !removing && session.hasCommittedLayout();
+    }
+
+    /**
+     * 在已提交的活动层查询原版 GUI 坐标。未就绪或没有命中时返回 null。
+     * 根不会触发宿主准备、导航或焦点更新。自定义 hitTest 仍可按需同步自身的局部投影。
+     */
+    public final @Nullable UiPointerHit inspectPointerHit(double guiX, double guiY) {
+        if (!hasCommittedLayout()) {
+            return null;
+        }
+        UiViewport viewport = viewport();
+        return activeInputScope().content().hitTest(viewport.toLogical(guiX), viewport.toLogical(guiY));
+    }
+
+    @Override public void resize(@NotNull Minecraft minecraft, int width, int height) {
+        session.invalidateLayout();
+        super.resize(minecraft, width, height);
+    }
+
     /** 只读当前活动输入层；调用方在实际绘制后读取，不触发业务准备。 */
     @Override public final List<UiLayoutNode> layoutNodes() {
-        if (!(activeInputScope().content() instanceof UiLayoutSource source)) return List.of();
+        if (!hasCommittedLayout() || !(activeInputScope().content() instanceof UiLayoutSource source)) {
+            return List.of();
+        }
         UiViewport viewport = viewport();
         return source.layoutNodes().stream().map(node -> node.projected(viewport)).toList();
     }
@@ -78,8 +103,7 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
         if (matches.size() != 1) return false;
         UiLayoutNode node = matches.getFirst();
         if (!node.enabled() || !node.visible() || node.target() == null || !node.visibleRect().contains(x, y)) return false;
-        UiViewport viewport = viewport();
-        UiPointerHit hit = activeInputScope().content().hitTest(viewport.toLogical(x), viewport.toLogical(y));
+        UiPointerHit hit = inspectPointerHit(x, y);
         return hit != null && hit.owns(node.target());
     }
 
@@ -109,7 +133,8 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
         return modalStack != null && !modalStack.isEmpty();
     }
 
-    private UiInputScope activeInputScope() {
+    /** 返回当前输入层。已安装的模态栈顶优先于页面自有作用域。 */
+    public final UiInputScope activeInputScope() {
         return hasActiveModal() ? modalStack.top().inputScope() : inputScope();
     }
 
@@ -121,8 +146,8 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
     protected void advanceUiFrame() { }
     /** 内容布局钩子；稳定控件只更新几何，事件与绘制读取同一布局。 */
     protected void layoutUi() { }
-    /** 在准备完布局、资源和焦点后绘制内容。 */
-    protected abstract void renderUi(GuiGraphics graphics, int x, int y, float delta);
+    /** 以与输入命中相同精度的逻辑指针坐标绘制已准备的内容。 */
+    protected abstract void renderUi(GuiGraphics graphics, double x, double y, float delta);
     /** 在逻辑缩放之前处理需要原版 GUI 坐标的背景。 */
     protected void renderGuiBackground(GuiGraphics graphics, int x, int y, float delta) { }
     /** 原版绘制入口统一准备，子类无需记忆调用顺序。 */
@@ -135,7 +160,7 @@ public abstract class UiScreen extends Screen implements UiLayoutSource {
             graphics.pose().pushPose();
             try {
                 graphics.pose().scale((float) viewport.scale(), (float) viewport.scale(), 1);
-                renderUi(graphics, (int) viewport.toLogical(x), (int) viewport.toLogical(y), delta);
+                renderUi(graphics, viewport.toLogical(x), viewport.toLogical(y), delta);
             } finally {
                 graphics.pose().popPose();
             }

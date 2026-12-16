@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Objects;
 
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
@@ -44,10 +45,12 @@ public final class UiInputRouter {
      */
     public <T extends UiInputTarget> void replaceChildren(UiInputScope scope, UiChildren<T> children,
                                                            List<? extends T> next) {
+        if (sameMembers(children, Objects.requireNonNull(next))) {
+            return;
+        }
         List<T> replacement = List.copyOf(next);
         Set<T> retained = Collections.newSetFromMap(new IdentityHashMap<>());
         retained.addAll(replacement);
-        if (sameMembers(children, replacement)) return;
         List<T> removed = children.stream().filter(member -> !retained.contains(member)).toList();
         children.replaceMembers(replacement, retained);
         if (scope == active && !removed.isEmpty()) {
@@ -71,7 +74,9 @@ public final class UiInputRouter {
     private static boolean sameMembers(List<?> current, List<?> next) {
         if (current.size() != next.size()) return false;
         for (int index = 0; index < current.size(); index++) {
-            if (current.get(index) != next.get(index)) return false;
+            if (current.get(index) != Objects.requireNonNull(next.get(index))) {
+                return false;
+            }
         }
         return true;
     }

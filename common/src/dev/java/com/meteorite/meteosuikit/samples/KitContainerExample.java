@@ -3,6 +3,12 @@ package com.meteorite.meteosuikit.samples;
 import java.util.function.Supplier;
 
 import com.meteorite.meteosuikit.api.control.UiControlGroup;
+import com.meteorite.meteosuikit.api.control.UiIconLightboxContent;
+import com.meteorite.meteosuikit.api.control.UiLightbox;
+import com.meteorite.meteosuikit.api.render.UiIcon;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.jetbrains.annotations.Nullable;
 import com.meteorite.meteosuikit.api.control.UiModal;
 import com.meteorite.meteosuikit.api.control.UiModalStack;
 import com.meteorite.meteosuikit.api.control.UiScreenBridge;
@@ -13,6 +19,7 @@ import com.meteorite.meteosuikit.api.layout.UiLayoutNode;
 import com.meteorite.meteosuikit.api.layout.UiLayoutSource;
 import com.meteorite.meteosuikit.api.render.UiLayer;
 import com.meteorite.meteosuikit.api.render.UiLayers;
+import com.meteorite.meteosuikit.api.render.UiTooltipPresenter;
 import com.meteorite.meteosuikit.api.geometry.UiRect;
 import com.meteorite.meteosuikit.api.style.UiStyleSource;
 import net.minecraft.client.gui.GuiGraphics;
@@ -34,7 +41,15 @@ public final class KitContainerExample extends AbstractContainerScreen<Inventory
         @Override public UiInputScope inputScope() { return layers.activeScope(); }
         @Override public UiViewport viewport() { return new UiViewport(1, width, height, new UiRect(0, 0, width, height)); }
         @Override public void prepareUi() { modals.prepareUi(); }
-        @Override public void layoutUi() { layoutKit(); layers.setOverlays(modals.layers()); }
+        @Override public void layoutUi() {
+            layoutKit();
+            layers.setOverlays(preview == null ? modals.layers() : List.of(preview.layer()));
+        }
+        @Override public void invalidateUiResources() {
+            if (preview != null) {
+                preview.invalidateResources();
+            }
+        }
         @Override public void advanceUiFrame() { modals.tick(); }
     });
     private final UiControlGroup controls = new UiControlGroup();
@@ -42,6 +57,7 @@ public final class KitContainerExample extends AbstractContainerScreen<Inventory
     private final UiInputScope base = new UiInputScope(controls);
     private UiLayers layers;
     private boolean mounted;
+    private @Nullable UiLightbox preview;
 
     /** 使用玩家实际的 InventoryMenu；打开入口要求玩家当前处于该 Menu。 */
     public KitContainerExample(InventoryMenu menu, Inventory inventory, Runnable back) {
@@ -61,21 +77,54 @@ public final class KitContainerExample extends AbstractContainerScreen<Inventory
         controls.beginUpdate();
         controls.obtain("overlay").configure(font, text("overlay"), null, List.of(), this::openOverlay);
         controls.obtain("grid").configure(font, text("grid.title"), null, List.of(), this::openGrid);
+        var previewTitle = Component.translatable(KitShowcaseContent.UI + "showcase.image.icon");
+        controls.obtain("preview").configure(font, previewTitle, null, List.of(), this::openPreview);
         controls.obtain("back").configure(font, Component.translatable(KitShowcaseContent.UI + "back"), null, List.of(), this::onClose);
         controls.endUpdate();
         layers = new UiLayers(new UiLayer(base, (graphics, renderFont, pointer, depth) -> {
             controls.render(graphics, renderFont, pointer);
-            controls.renderTooltip(graphics, renderFont, pointer);
+            if (pointer.allowsTooltip() && pointer.hit().owners().isEmpty()) {
+                renderTooltip(graphics, (int) pointer.x(), (int) pointer.y());
+            } else {
+                UiTooltipPresenter.renderResolved(graphics, renderFont, pointer, theme.get());
+            }
         }, () -> controls.controls().stream().flatMap(control -> control.layoutNodes().stream()).toList()));
         bridge.attach(this);
         bridge.refresh();
     }
     private void layoutKit() {
         int toolbarY = Math.max(0, topPos - 24);
-        for (int i = 0; i < controls.size(); i++) controls.controls().get(i).setBounds(leftPos + i * 88, toolbarY, 84, 20);
+        var buttons = controls.controls();
+        int step = Math.min(88, width / buttons.size());
+        int start = (width - step * buttons.size()) / 2;
+        for (int i = 0; i < buttons.size(); i++) {
+            buttons.get(i).setBounds(start + i * step, toolbarY, Math.max(0, step - 4), 20);
+        }
+        if (preview != null) {
+            preview.prepare(font, width, height);
+        }
         modals.setBounds(0, 0, width, height);
         modals.refreshLayout();
     }
+    private void openPreview() {
+        var icon = new UiIcon.Item(new ItemStack(Items.GOLD_INGOT));
+        var content = new UiIconLightboxContent(icon, theme);
+        preview = new UiLightbox(KitSurfacesExample.IMAGE_LABELS, content, this::closePreview,
+                UiLightbox.Options.builder().theme(theme).maskClickCloses(true).build());
+        bridge.refresh();
+    }
+
+    private void closePreview() {
+        if (preview == null) {
+            return;
+        }
+        preview.onClosed();
+        preview = null;
+        if (mounted) {
+            bridge.refresh();
+        }
+    }
+
     private void openOverlay() {
         modals.push(UiModal.create(theme, font).title(text("overlay"))
                 .contentWidget(new KitTextModelExample(font), 24)
@@ -86,13 +135,15 @@ public final class KitContainerExample extends AbstractContainerScreen<Inventory
                 .contentWidget(new KitGridExample(theme), KitGridExample.CONTENT_HEIGHT)
                 .cancel(Component.translatable(KitShowcaseContent.UI + "back")));
     }
-    private boolean overlayActive() { return layers.activeScope() != base; }
+    /** 保留真实鼠标坐标，覆盖层与灯箱共用活动作用域门禁。 */
+    @Override protected boolean isHovering(int x, int y, int width, int height, double mouseX, double mouseY) {
+        return base.isActive() && super.isHovering(x, y, width, height, mouseX, mouseY);
+    }
+
     /** 原版绘制槽位，覆盖层活动时只绘制底页静态内容。 */
     @Override public void render(@NotNull GuiGraphics graphics, int x, int y, float delta) {
         bridge.beginFrame(Util.getMillis());
-        boolean blocked = overlayActive();
-        super.render(graphics, blocked ? -1000 : x, blocked ? -1000 : y, delta);
-        if (!blocked) renderTooltip(graphics, x, y);
+        super.render(graphics, x, y, delta);
         layers.render(graphics, font, x, y);
     }
     /** 默认主题绘制真实原版槽位几何，物品与拖放仍由父类处理。 */
@@ -108,7 +159,7 @@ public final class KitContainerExample extends AbstractContainerScreen<Inventory
     @Override public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         return bridge.mouseDragged(x, y, button, dx, dy) || super.mouseDragged(x, y, button, dx, dy);
     }
-    /** {@inheritDoc} */
+    /** 覆盖层可在按下后关闭，释放仍由同一 bridge 优先结清，避免落到下方槽位。 */
     @Override public boolean mouseReleased(double x, double y, int button) {
         return bridge.mouseReleased(x, y, button) || super.mouseReleased(x, y, button);
     }
@@ -130,10 +181,13 @@ public final class KitContainerExample extends AbstractContainerScreen<Inventory
     }
     /** {@inheritDoc} */
     @Override public List<UiLayoutNode> layoutNodes() { return layers == null ? List.of() : layers.layoutNodes(); }
-    /** 卸载结束本根捕获和弹窗；Menu 生命周期仍由原版父类处理。 */
+    /** close 解除平台挂载并结束捕获。清空弹窗时暂停刷新，下一次 init 重新挂载。 */
     @Override public void removed() {
         mounted = false;
-        bridge.close(); modals.clear();
+        bridge.close();
+        closePreview();
+        modals.clear();
+        layers = null;
         super.removed();
     }
     /** {@inheritDoc} */

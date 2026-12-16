@@ -20,6 +20,7 @@ public final class UiRootSession {
     private Language resources;
     private long resourceGeneration = -1;
     private long lifecycle;
+    private boolean committedLayout;
 
     public UiRootSession(UiInputRouter router, UiScreenBridge.Host host) {
         this.router = router;
@@ -46,13 +47,26 @@ public final class UiRootSession {
         prepare(lifecycle);
     }
 
+    public boolean hasCommittedLayout() {
+        return committedLayout;
+    }
+
+    public void invalidateLayout() {
+        committedLayout = false;
+    }
+
     private boolean prepare(long version) {
+        invalidateLayout();
         host.prepareUi();
         if (version != lifecycle) return false;
         host.layoutUi();
         if (version != lifecycle) return false;
         selectScope();
-        return version == lifecycle;
+        if (version != lifecycle) {
+            return false;
+        }
+        committedLayout = true;
+        return true;
     }
 
     public void selectScope() {
@@ -87,6 +101,7 @@ public final class UiRootSession {
 
     public void close() {
         lifecycle++;
+        invalidateLayout();
         resources = null;
     }
 }

@@ -64,7 +64,7 @@ final class KitFormExampleScreen extends UiThemedScreen {
         footer.setBounds(0, height - 30, width, 20);
     }
     @Override protected UiInputScope inputScope() { return scope; }
-    @Override protected void renderThemedUi(GuiGraphics graphics, int x, int y, float delta) {
+    @Override protected void renderThemedUi(GuiGraphics graphics, double x, double y, float delta) {
         graphics.drawCenteredString(font, title, width / 2, 14, theme().get().surfaces().text());
         var pointer = scope.pointer(x, y).resolve(children);
         body.render(graphics, font, pointer);

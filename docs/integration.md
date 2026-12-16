@@ -11,7 +11,11 @@
 
 动态内容使用 `UiControlGroup` 按稳定键复用。`obtain(Object)` 接受枚举、资源标识等业务身份并返回实际控件；更新区间内未再取得的成员在结束更新时移除，之后以同键加入会创建新实例。`controls()` 返回绘制层序，已有成员保持首次创建顺序，改变 `obtain` 调用顺序只复用实例。业务身份通过稳定键和控件引用表达，均匀排布可遍历布局列表；横纵分配与换行几何分别由 `UiLinearLayout` 和 `UiFlowLayout` 提供。
 
-容器事件覆写使用同一种回退方式：
+动态按钮按视觉位置导航时，在 `endUpdate()` 后对当前成员调用 `group.inputChildren().setTabOrder(control, order)`。相同优先级遵循原始层序，绘制与逆序命中继续共用原始层序。
+
+## 原版容器
+
+[KitContainerExample](../common/src/dev/java/com/meteorite/meteosuikit/samples/KitContainerExample.java) 将工具栏、灯箱及确认框接到同一会话。容器事件优先交给 bridge，未消费时调用父类。
 
 ```java
 @Override public boolean mouseClicked(double x, double y, int button) {
@@ -22,6 +26,10 @@
 拖动、释放、滚轮、按键和字符沿样例转发给同一个 bridge。其返回值包含消费、覆盖阻断和迟到释放配对；宿主无需另建配对表。bridge 只处理 kit 内容，原版槽位继续由父类驱动。
 
 挂载组合根后，平台前置鼠标事件经 bridge 进入根会话，阻断作用域优先于容器父类接收鼠标。Fabric 的拖动由容器覆写转发。继承根 `UiScreen` 在自己的 Screen 覆写中处理这组事件。两条路径都由根管理配对拖动和释放。宿主对第三方覆层的展示和业务命中使用自己的活动覆盖层状态。
+
+- **槽位与提示**。`isHovering` 仅在容器底层作用域活动时调用 `super.isHovering`。底层 `pointer.allowsTooltip()` 为真且已解析的命中归属为空时才绘制原版槽位提示。即使控件自身没有提示，其命中仍遮挡槽位。
+- **迟到释放**。灯箱在按下后关闭，`mouseReleased` 仍先进入原 bridge，根结清已接管的按压。未接管的槽位点击、拖动和 Shift 点击继续由父类处理。
+- **卸载与重入**。`removed()` 先停用刷新回调，再以 `bridge.close()` 解除挂载并结束捕获，随后清理灯箱与模态层并调用父类。再次 `init()` 时更新布局、重新 `attach` 并 `refresh`。
 
 [输入样例](../common/src/dev/java/com/meteorite/meteosuikit/samples/KitInputsExample.java)、[层与模态](../common/src/dev/java/com/meteorite/meteosuikit/samples/KitLayersExample.java)、[主题表面](../common/src/dev/java/com/meteorite/meteosuikit/samples/KitSurfacesExample.java)和[模型与表单](../common/src/dev/java/com/meteorite/meteosuikit/samples/KitModelsExample.java)均可从展示页进入。
 
@@ -38,7 +46,25 @@
 
 固定画布在 `UiScreen` 声明最小尺寸，由根统一缩放绘制、输入与布局快照。根按实际 framebuffer 选择能容纳画布的整数物理像素倍率，原版 GUI 倍率为放大上限；不足 `1×` 时连续缩小以保留访问能力。无需缩小时保留原版 GUI 尺寸及取整语义。
 
-`UiTooltipPresenter.renderActive` 从指定的 `UiInputScope` 解析指针命中，作用域活动且没有指针捕获时呈现提示。已有命中快照时可直接调用 `render`，并由宿主检查作用域门禁。两个入口都接收当前轴对齐二维 pose 内的指针，以原版 GUI 坐标呈现提示并保留作用域深度。普通提示和 `UiRichTooltip` 在该深度上应用提示层，调用原版 Tooltip 的富提示回调使用原版自己的深度。逻辑内容裁剪使用 `UiRenderLayers.enableScissor/disableScissor` 在 `finally` 中配对，提示在退出内容裁剪后呈现。
+`UiScreen.renderUi`、`UiThemedScreen.renderThemedBackground` 与 `renderThemedUi` 接收 `double` 逻辑指针。保留小数直至换算到原版 GUI 空间，原版背景回调 `renderGuiBackground` 仍接收整数。
+
+内容绘制完成、退出裁剪后按指针来源选择提示入口。
+
+| 绘制条件 | 调用 |
+|---|---|
+| 同帧同层已经解析 `UiPointer`，绘制期间布局、焦点和捕获保持稳定 | `UiTooltipPresenter.renderResolved(graphics, font, pointer, style)`，也可传 `UiTooltipSkin` |
+| 表单投影或画布在绘制期间发生变化 | `renderActive` 从当前 `UiInputScope` 重新解析 |
+| 直接持有 `UiPointerHit` 并自行检查作用域与捕获 | `render` |
+
+前两个入口均检查 `allowsTooltip()`。提示在原版 GUI 坐标呈现并保留作用域深度。逻辑内容裁剪使用 `UiRenderLayers.enableScissor/disableScissor` 在 `finally` 中配对。
+
+## 读取命中与布局
+
+根完成业务准备、布局和选域后 `UiScreen.hasCommittedLayout()` 为真。首次提交前、尺寸重建尚未提交及卸载后，`layoutNodes()` 返回空列表，`inspectPointerHit(guiX, guiY)` 返回 `null`。`activeInputScope()` 优先选取已安装模态栈的栈顶，其余情况使用页面作用域。
+
+`inspectPointerHit` 接收原版 GUI 坐标，沿当前作用域查询并跳过 `prepareUi()`。自定义 `hitTest` 可以维护局部几何投影，业务准备、导航和提交由宿主生命周期负责。批量读取时每个采样点的提示与行信息共用一次命中。点击前用 `isLayoutTarget` 核对节点可见区域与实际命中归属。
+
+`UiLayoutNode` 的 `textWidth` 为完整文字测宽，`textBudget` 为文字带宽。`UiLayoutNode.UNMEASURED` 表示未测量或免于诊断，零表示可用带宽为零。`clipped()` 在布局源空间判定并随投影保留。`UiLightbox` 将 `UiLayoutSource` 内容节点叠加视口裁剪后挂到视口 `FRAME` 下。自绘热点需将同一个真实目标登记到节点和命中归属链。文档行保留空 key 与空 target，文档动作通过 `UiDocument.targets()` 查询。
 
 自绘内容从实际输入成员贡献稳定身份和裁剪几何；按需帧末 PNG 通过 `UiFrameCapture` 异步采集。
 
@@ -50,7 +76,9 @@
 
 ## 固定版本消费
 
-候选版和正式版统一从远程 Maven 获取。各模块按下方配置将 `com.meteorite.meteosuikit` 指向同一仓库，并在宿主的 `gradle.properties` 中设置 `meteos_ui_kit_version=0.1.1-rc2`。
+Alpha 使用[本地发布和消费校验](../tools/README.md#本地发布和消费校验)的专用 Maven 目录。将下例仓库 URL 替换为该目录的 URI，宿主版本与库 [`gradle.properties`](../gradle.properties) 中的 `version` 保持一致。
+
+候选版和正式版从远程 Maven 获取。下面以 `meteos_ui_kit_version=0.2.0-rc1` 为远程示例，各模块将 `com.meteorite.meteosuikit` 限定在同一仓库。
 
 ```groovy
 repositories {
@@ -88,6 +116,10 @@ Fabric 运行依赖使用精确版本字符串，NeoForge 依赖与 jarJar 使�
 根主题切换保留成员显式结构、完整 skin 与独立文字覆盖。`UiControlGroup.setStyle` 和 `clearStyleOverride` 广播到当前成员并更新后续成员默认值；`style()` 返回后续新成员的默认结构。控件清除结构覆盖后使用完整 skin 或根主题，`clearSkinOverride` 同时清除结构和完整 skin，文字覆盖保持独立。
 
 `UiPaginationState` 将动态页数和页码归一化，读取后保留合法状态；内容、选择和翻页副作用由宿主解释。`UiScrollContainer` 组合既有滚动视图与屏幕坐标内容，集中处理视口命中、滚动条优先和子级未消费的滚轮回退。内容按偏移布局并裁剪，捕获由 scope 直达实际目标。`UiFormLayout` 提供相对行几何；`UiFormBody` 持有真实字段和统一结果，负责标签、字段、尾随动作、裁剪与焦点滚入。正文固定预留轨道带宽，字段按屏幕坐标放置；宿主通过已有 listener 调用 `reveal(current)`，内容或字体变化后调用 `invalidateLayout()`。
+
+`UiFormBody.add` 的默认滚入策略为 `Reveal.ROW`。高于视口的复合行可传 `UiFormBody.Reveal.FOCUSED_CONTROL`，由 `reveal(current)` 按键盘可见焦点的子控件边界定位。鼠标按下半露的字段时保持当前位置，固定页脚放在正文外。
+
+`UiControl.setTextOverflow` 和 `UiLabelPresentation.setOverflow` 接收 `UiLabelPresentation.Overflow`。默认 `CLIP_SCROLL` 在静止时裁剪，悬停时滚动。`ELLIPSIS` 始终显示带样式省略文本，`ELLIPSIS_SCROLL` 在悬停时滚动完整文本。控件按边距和图标占位计算文字带，测量、绘制与布局诊断使用同一带宽。完整文案仍用于语义和快照，提示内容由宿主配置。
 
 `TextWrap.fit` 使用原版格式化逻辑折行，按宽度和行数裁剪后才执行视觉排序；超行时为末行预留 ASCII `...`。缓存与生命周期归调用方，普通原版折行可直接使用 `Font.split`。
 

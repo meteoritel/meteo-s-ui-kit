@@ -28,14 +28,14 @@ public abstract class UiThemedScreen extends UiScreen {
     }
 
     /** 原版背景之后以逻辑坐标绘制主题窗口。 */
-    protected void renderThemedBackground(GuiGraphics graphics, int x, int y, float delta) {
+    protected void renderThemedBackground(GuiGraphics graphics, double x, double y, float delta) {
         theme.get().drawWindow(graphics, new UiRect(0, 0, viewport().logicalWidth(), viewport().logicalHeight()));
     }
 
     /** 主题发布、布局和作用域准备完成后，在背景上绘制内容。 */
-    protected abstract void renderThemedUi(GuiGraphics graphics, int x, int y, float delta);
+    protected abstract void renderThemedUi(GuiGraphics graphics, double x, double y, float delta);
 
-    @Override protected final void renderUi(GuiGraphics graphics, int x, int y, float delta) {
+    @Override protected final void renderUi(GuiGraphics graphics, double x, double y, float delta) {
         renderThemedBackground(graphics, x, y, delta);
         renderThemedUi(graphics, x, y, delta);
     }

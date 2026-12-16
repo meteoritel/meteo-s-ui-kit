@@ -6,7 +6,7 @@
 - 完整构建：`./gradlew.bat build`，包含 Interface、JavaDoc、公共行为 CLI 与独立样例编译。
 - Interface：`:common:exportUiKitInterface`；批准变化后加 `-PkitInterfaceMode=write` 更新基线。用 `-PkitInterfaceOutput=<路径>` 覆盖默认的 `tools/ui-kit-interface/api.txt`。
 - 行为：`./gradlew.bat :common:checkUiKitBehavior`，编译 `common/src/contractTest/java` 的真实契约源集，验证主题、几何、输入、滚动、文本、提示、根管线与灯箱。用 `-PkitContract=tooltip` 单跑一个契约；资源正负例仍在系统临时目录生成。该源集不参与发布。
-- 样例：`:neoforge:runSamplesClient`，仅开发源集带有 F8 入口与演示文案。
+- 样例：`:neoforge:runSamplesClient`，开发源集按 F8 打开展示，Shift+F8 打开原版容器样例。容器样例覆盖槽位交互、图标灯箱、提示遮挡与关闭后重新挂载，见[容器接入](../docs/integration.md#原版容器)。
 
 构建与发布串行执行。游戏行为由用户验收，源码与产物检查分别记录。
 
@@ -22,7 +22,7 @@ python -B tools/check-publication.py --repository <仓库路径>
 ./gradlew.bat -p tools/consumer-check checkEmbeddedKit "-Pmeteos_ui_kit_version=<精确版本>"
 ```
 
-`publishLibrary` 先执行完整构建；每个坐标的版本目录已存在时拒绝覆盖。日常开发使用新的 alpha 坐标。候选版先在独立 staging 发布，未公开的残缺 staging 可从空仓重建。运行产物、sources、JavaDoc、POM 与 Gradle module metadata 一起发布。
+`publishLibrary` 先执行完整构建；每个坐标的版本目录已存在时拒绝覆盖。Alpha 坐标采用 `0.2.0-alpha1` 这样的精确版本，每次发布使用新的序号，仅写入本机专用仓库。候选版先在独立 staging 发布，未公开的残缺 staging 可从空仓重建。运行产物、sources、JavaDoc、POM 与 Gradle module metadata 一起发布。
 
 `check-publication.py` 核对发布附件与构建产物一致、元数据摘要、依赖隔离及 Fabric intermediary/refmap。独立 `consumer-check` 从指定 Maven 仓库编译样例、构建两份宿主产物并校验加载器的内嵌声明和平台库身份。提供 `meteos_ui_kit_maven_url` 时仅从该 HTTPS 仓库解析库组；未提供时使用 `meteos_ui_kit_maven_dir`。
 
@@ -49,7 +49,7 @@ python -B tools/check-publication.py --repository D:/tmp/kit-maven
 
 ## 远程发布
 
-源码发布提交以 `v<版本>` tag 标记。GitHub Pages 从 `gh-pages` 分支根目录供应 Maven，分支保留 `.nojekyll` 和既有版本。以该分支当前 Maven 布局为 staging 起点，使用 `publishLibrary` 生成新增版本和合并后的 Maven 元数据。运行 `python -B tools/check-publication.py --remote-staging --repository <staging>`，核对已有制品保持逐字节一致，再提交整个 staging。部署仅接受候选版和正式版，历史 dev 与 alpha 的制品目录留在本地。
+源码发布提交以 `v<版本>` tag 标记。GitHub Pages 从 `gh-pages` 分支根目录供应 Maven，分支保留 `.nojekyll` 和既有版本。以该分支当前 Maven 布局为 staging 起点，使用 `publishLibrary` 生成新增版本和合并后的 Maven 元数据。运行 `python -B tools/check-publication.py --remote-staging --repository <staging>`，核对已有制品保持逐字节一致，再提交整个 staging。部署仅接受候选版和正式版，dev 与 alpha 制品仅在本地供应。
 
 从远程仓库复验时指定独立的 Gradle 用户目录和精确版本。另将远端的制品及 Maven 元数据与 staging 摘要核对。
 

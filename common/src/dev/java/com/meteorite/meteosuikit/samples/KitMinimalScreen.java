@@ -31,7 +31,7 @@ public final class KitMinimalScreen extends UiThemedScreen {
     @Override protected void layoutUi() {
         closeButton.setBounds(12, 12, 100, 20);
     }
-    @Override protected void renderThemedUi(GuiGraphics graphics, int x, int y, float delta) {
+    @Override protected void renderThemedUi(GuiGraphics graphics, double x, double y, float delta) {
         var pointer = scope.pointer(x, y).resolve(closeButton);
         closeButton.render(graphics, font, pointer);
     }

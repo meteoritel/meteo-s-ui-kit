@@ -292,12 +292,13 @@ public final class UiDocument implements UiInputTarget {
                 RowPaint row = block.row();
                 nodes.add(new UiLayoutNode(UiLayoutNode.Kind.ROW, rect, row.label(),
                         (int) Math.round(row.textWidth() * scale), (int) Math.round(row.textBand() * scale),
-                        true, true, List.of()));
+                        true, true, List.of(), "", rect, null,
+                        UiLayoutNode.exceedsBudget(row.textWidth(), row.textBand())));
             } else if (block.frame() != null) {
-                nodes.add(new UiLayoutNode(UiLayoutNode.Kind.FRAME, rect, Component.empty(), 0, 0,
+                nodes.add(new UiLayoutNode(UiLayoutNode.Kind.FRAME, rect, Component.empty(), 0, UiLayoutNode.UNMEASURED,
                         true, true, block.frame().screenLayoutNodes(scale, x, y)).clippedTo(rect));
             } else {
-                nodes.add(new UiLayoutNode(UiLayoutNode.Kind.DIVIDER, rect, Component.empty(), 0, 0, true, true, List.of()));
+                nodes.add(new UiLayoutNode(UiLayoutNode.Kind.DIVIDER, rect, Component.empty(), 0, UiLayoutNode.UNMEASURED, true, true, List.of()));
             }
         }
         return List.copyOf(nodes);
@@ -319,10 +320,10 @@ public final class UiDocument implements UiInputTarget {
             } else if (block.frame() != null) {
                 UiDocument child = block.frame();
                 UiRect viewport = child.viewport();
-                nodes.add(new UiLayoutNode(UiLayoutNode.Kind.FRAME, rect, Component.empty(), 0, 0, true, true,
+                nodes.add(new UiLayoutNode(UiLayoutNode.Kind.FRAME, rect, Component.empty(), 0, UiLayoutNode.UNMEASURED, true, true,
                         child.layoutNodes(dx + viewport.x(), dy + viewport.y())));
             } else {
-                nodes.add(new UiLayoutNode(UiLayoutNode.Kind.DIVIDER, rect, Component.empty(), 0, 0,
+                nodes.add(new UiLayoutNode(UiLayoutNode.Kind.DIVIDER, rect, Component.empty(), 0, UiLayoutNode.UNMEASURED,
                         true, true, List.of()));
             }
         }

@@ -91,7 +91,7 @@ public final class KitShowcaseScreen extends UiThemedScreen implements UiLayoutS
     @Override protected int minimumUiHeight() { return 480; }
 
     @Override
-    protected void renderThemedUi(@NotNull GuiGraphics graphics, int x, int y, float delta) {
+    protected void renderThemedUi(@NotNull GuiGraphics graphics, double x, double y, float delta) {
         layers().render(graphics, font, x, y);
     }
 

@@ -84,7 +84,7 @@ public final class UiDocumentLightboxContent implements UiLightbox.Content, UiSt
     @Override public void setLayoutKey(String key) { shell.setLayoutKey(key); }
     /** {@inheritDoc} */
     @Override public List<UiLayoutNode> layoutNodes() {
-        return List.of(new UiLayoutNode(UiLayoutNode.Kind.FRAME, bounds(), name, 0, bounds().width(),
+        return List.of(new UiLayoutNode(UiLayoutNode.Kind.FRAME, bounds(), name, 0, UiLayoutNode.UNMEASURED,
                 isEnabled(), isVisible(), document.screenLayoutNodes()).identified(shell.layoutKey(), this).clippedTo(bounds()));
     }
     /** {@inheritDoc} */

@@ -1,6 +1,13 @@
 package com.meteorite.meteosuikit.contract;
 
+import com.meteorite.meteosuikit.api.control.UiDocumentLightboxContent;
 import com.meteorite.meteosuikit.api.control.UiIconLightboxContent;
+import com.meteorite.meteosuikit.api.geometry.UiRect;
+import com.meteorite.meteosuikit.api.input.UiInputContext;
+import com.meteorite.meteosuikit.api.input.UiInteractionSession;
+import com.meteorite.meteosuikit.api.layout.UiLayoutSource;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 import com.meteorite.meteosuikit.api.control.UiLightbox;
 import com.meteorite.meteosuikit.api.input.UiFocusTarget;
 import com.meteorite.meteosuikit.api.input.UiInputRouter;
@@ -77,8 +84,58 @@ final class LightboxContract extends ContractSupport {
         box.prepare(font, 320, 180);
         check(box.layoutNodes().getFirst().children().stream().anyMatch(node -> node.text().getString().equals("unlock")),
                 "lock label follows current state after invalidation");
+        check(box.layoutNodes().getFirst().children().getFirst().children().isEmpty(), "icon has no layout source");
+        contentSnapshots(box, font);
         box.onClosed();
         options(labels, font);
+    }
+
+    private static void contentSnapshots(UiLightbox box, MetricFont font) {
+        var document = new UiDocumentLightboxContent(new CountingMeasurer(), () -> UiMinecraftTheme.INSTANCE,
+                Component.literal("document"));
+        document.setContent(List.of(row("read", () -> { })));
+        box.setContent(document);
+        check(box.layoutNodes().isEmpty(), "queries do not prepare replaced content");
+        box.prepare(font, 320, 180);
+        var viewport = box.layoutNodes().getFirst().children().getFirst();
+        var frame = viewport.children().getFirst();
+        var row = frame.children().getFirst();
+        check(frame.target() == document && row.target() == null && row.key().isEmpty(),
+                "only the document frame owns input");
+        check(row.visibleRect().intersect(viewport.rect()).equals(row.visibleRect()), "document row is clipped");
+
+        var canvas = new Canvas();
+        box.setContent(canvas);
+        box.prepare(font, 320, 180);
+        canvas.ready = true;
+        var snapshot = box.layoutNodes().getFirst().children().getFirst().children().getFirst();
+        check(snapshot.target() == canvas && snapshot.visibleRect().equals(box.viewport())
+                && !snapshot.rect().equals(snapshot.visibleRect()), "viewport clips the custom source and keeps identity");
+        check(canvas.fits == 0, "reading a snapshot cannot trigger deferred fit");
+    }
+
+    private static final class Canvas implements UiLightbox.Content, UiLayoutSource {
+        private boolean ready;
+        private int fits;
+
+        @Override public List<UiLayoutNode> layoutNodes() {
+            var bounds = new UiRect(0, 0, 640, 360);
+            return List.of(new UiLayoutNode(UiLayoutNode.Kind.CONTROL, bounds, Component.empty(),
+                    0, UiLayoutNode.UNMEASURED, true, true, List.of()).identified("canvas", this));
+        }
+        @Override public int contentWidth() { return ready ? 640 : 0; }
+        @Override public int contentHeight() { return ready ? 360 : 0; }
+        @Override public void setViewport(UiRect viewport) { }
+        @Override public void render(GuiGraphics graphics, Font font, UiPointer pointer) { }
+        @Override public boolean zoom(double amount, double x, double y) { return false; }
+        @Override public boolean zoomBy(int direction) { return false; }
+        @Override public void fit() { fits++; }
+        @Override public boolean panBy(double dx, double dy) { return false; }
+        @Override public boolean mousePressed(UiInputContext context) { return false; }
+        @Override public boolean mouseReleased(UiInputContext context) { return false; }
+        @Override public int zoomPercent() { return 100; }
+        @Override public Component placeholder() { return null; }
+        @Override public void interactionEnded(UiInteractionSession.EndReason reason) { }
     }
 
     private static void options(UiLightbox.Labels labels, MetricFont font) {

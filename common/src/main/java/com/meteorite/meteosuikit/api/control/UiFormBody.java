@@ -36,7 +36,17 @@ public final class UiFormBody implements UiWidget, UiInputContainer {
     private static final int CONTENT_BOTTOM = 8;
     private static final int HORIZONTAL_PADDING = 8;
     private static final int ROW_GAP = 11;
-    private record Row(Component label, UiWidget widget, UiFormLayout.Control measure, List<UiControl> actions) {}
+
+    /** 行的焦点滚入范围。 */
+    public enum Reveal {
+        /** 将标签、字段和动作作为整行滚入。 */
+        ROW,
+        /** 只在键盘导航时滚入当前子控件，鼠标按下保持位置。 */
+        FOCUSED_CONTROL
+    }
+
+    private record Row(Component label, UiWidget widget, UiFormLayout.Control measure,
+                       List<UiControl> actions, Reveal reveal) { }
     private final List<Row> rows = new ArrayList<>();
     private List<Row> visibleRows = List.of();
     private final UiChildren<UiInputTarget> fields = new UiChildren<>();
@@ -45,7 +55,6 @@ public final class UiFormBody implements UiWidget, UiInputContainer {
     private final UiScrollContainer container = new UiScrollContainer(scroll, fields, this::project);
     private final Supplier<? extends UiStyleSource> theme;
     private final TextMeasurer text;
-    private final UiFocusFollow focusFollow;
     private UiFormLayout.Layout layout = new UiFormLayout.Layout(List.of(), 0);
     private boolean dirty = true;
     private int measuredWidth = -1;
@@ -62,24 +71,34 @@ public final class UiFormBody implements UiWidget, UiInputContainer {
         this.text = Objects.requireNonNull(text);
         scroll.setPolicy(new UiScrollView.Policy(1, 8, 0, false, true));
         children.add(container);
-        focusFollow = new UiFocusFollow(scroll, target -> ownerOf(target) != null,
-                this::focusBounds, this::project);
     }
 
     /** 添加固定高度字段；空标签用于无标签正文块。 */
     public void add(Component label, UiWidget widget, int height) {
+        add(label, widget, height, Reveal.ROW);
+    }
+
+    /** 添加固定高度的字段或复合块，焦点滚入策略仅对本行生效。 */
+    public void add(Component label, UiWidget widget, int height, Reveal reveal) {
         add(label, widget, new UiFormLayout.Control() {
             @Override public int preferredWidth(int availableWidth) { return availableWidth; }
             @Override public int measureHeight(int width) { return Math.max(0, height); }
-        }, List.of());
+        }, List.of(), reveal);
     }
 
     /** 添加按宽度度量的正文块或字段，尾随动作与字段共享同一次布局。 */
     public void add(Component label, UiWidget widget, UiFormLayout.Control measure, List<UiControl> actions) {
+        add(label, widget, measure, actions, Reveal.ROW);
+    }
+
+    /** 添加动态高度行，按本行策略将字段或尾随动作滚入正文视口。 */
+    public void add(Component label, UiWidget widget, UiFormLayout.Control measure,
+                    List<UiControl> actions, Reveal reveal) {
         Objects.requireNonNull(widget);
         if (rows.stream().anyMatch(row -> row.widget() == widget))
             throw new IllegalArgumentException("Form widget already registered");
-        rows.add(new Row(label.copy(), widget, Objects.requireNonNull(measure), List.copyOf(actions)));
+        rows.add(new Row(label.copy(), widget, Objects.requireNonNull(measure), List.copyOf(actions),
+                Objects.requireNonNull(reveal)));
         invalidateLayout();
     }
 
@@ -130,16 +149,41 @@ public final class UiFormBody implements UiWidget, UiInputContainer {
     public int offset() { ensureLayout(); return scroll.offset(); }
     /** 恢复偏移并立即同步真实字段位置。 */
     public void setOffset(int offset) { ensureLayout(); scroll.setOffset(offset); project(); }
-    /** 让目标所属行可见，支持复合字段内部目标；其他子树的焦点保持原样。 */
-    public void reveal(@Nullable UiFocusTarget target) { ensureLayout(); focusFollow.reveal(target); }
-
-    private @Nullable Row ownerOf(UiFocusTarget target) {
-        for (Row row : visibleRows) {
-            if (containsFocusTarget(row.widget(), target)) return row;
-            for (UiControl action : row.actions()) if (action == target) return row;
+    /** 按所属行的策略滚入焦点。固定页脚及其他子树的焦点不改变正文位置。 */
+    public void reveal(@Nullable UiFocusTarget target) {
+        if (target == null) {
+            return;
         }
-        return null;
+        ensureLayout();
+        for (int index = 0; index < visibleRows.size(); index++) {
+            Row row = visibleRows.get(index);
+            if (!containsFocusTarget(row.widget(), target) && !row.actions().contains(target)) {
+                continue;
+            }
+            if (row.reveal() == Reveal.FOCUSED_CONTROL && !target.isFocusVisible()) {
+                return;
+            }
+
+            UiRect area = switch (row.reveal()) {
+                case ROW -> {
+                    var geometry = layout.rows().get(index);
+                    yield new UiRect(0, CONTENT_TOP + geometry.y(), scroll.contentWidth(), geometry.height());
+                }
+                case FOCUSED_CONTROL -> {
+                    UiRect field = target.bounds();
+                    yield new UiRect((int) scroll.toContentX(field.x()), (int) scroll.toContentY(field.y()),
+                            field.width(), field.height());
+                }
+            };
+            int previous = scroll.offset();
+            scroll.ensureVisible(area);
+            if (scroll.offset() != previous) {
+                project();
+            }
+            return;
+        }
     }
+
     private static boolean containsFocusTarget(UiInputTarget member, UiFocusTarget requested) {
         boolean[] found = {member == requested};
         member.addFocusTargets(target -> found[0] |= focusContains(target, requested));
@@ -150,11 +194,7 @@ public final class UiFormBody implements UiWidget, UiInputContainer {
         for (UiFocusTarget child : target.focusTargets()) if (child != target && focusContains(child, requested)) return true;
         return target.focusState().containsFocus() && requested.isFocused();
     }
-    private UiRect focusBounds(UiFocusTarget target) {
-        int index = visibleRows.indexOf(ownerOf(target));
-        UiFormLayout.RowGeometry geometry = layout.rows().get(index);
-        return new UiRect(0, CONTENT_TOP + geometry.y(), scroll.contentWidth(), geometry.height());
-    }
+
     private void ensureLayout() {
         List<Row> visible = rows.stream().filter(row -> row.widget().isVisible()).toList();
         int width = Math.max(0, scroll.contentWidth() - HORIZONTAL_PADDING);

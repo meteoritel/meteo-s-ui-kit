@@ -203,8 +203,7 @@ public final class UiControlGroup implements UiInputContainer {
      * 同一位置只能有一个 tooltip 来源：只画最上层命中且提示非空的目标。
      */
     public void renderTooltip(GuiGraphics graphics, Font font, UiPointer pointer) {
-        if (!pointer.allowsTooltip() || pointer.hit() == null) return;
-        UiTooltipPresenter.render(graphics, font, pointer.hit(), theme.get().tooltipSkin(), (int) pointer.x(), (int) pointer.y());
+        UiTooltipPresenter.renderResolved(graphics, font, pointer, theme.get());
     }
 
 }

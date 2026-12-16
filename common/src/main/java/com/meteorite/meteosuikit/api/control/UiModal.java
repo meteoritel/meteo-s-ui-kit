@@ -357,7 +357,7 @@ public final class UiModal implements UiWidget, UiInputContainer {
         if (contentWidget instanceof UiLayoutSource source) {
             children.addAll(source.layoutNodes());
         } else if (contentWidget != null) {
-            children.add(new UiLayoutNode(UiLayoutNode.Kind.FRAME, contentRect, Component.empty(), 0, 0,
+            children.add(new UiLayoutNode(UiLayoutNode.Kind.FRAME, contentRect, Component.empty(), 0, UiLayoutNode.UNMEASURED,
                     true, true, List.of()));
         }
         for (UiButtonWidget button : buttons) {
@@ -614,9 +614,7 @@ public final class UiModal implements UiWidget, UiInputContainer {
                 button.render(graphics, font, pointer);
             }
         }
-        if (pointer.allowsTooltip() && pointer.hit() != null) {
-            UiTooltipPresenter.render(graphics, font, pointer.hit(), theme.get().tooltipSkin(), (int) pointer.x(), (int) pointer.y());
-        }
+        UiTooltipPresenter.renderResolved(graphics, font, pointer, theme.get());
     }
 
     // ---- 输入 ----

@@ -59,7 +59,7 @@ abstract class ContractSupport {
         ClosingScreen() { super(Component.empty());scope.setNavigationBack(this::removed);scope.setEscape(this::removed); }
         @Override protected UiInputScope inputScope() { return scope; }
         @Override protected void prepareUi() { preparations++; }
-        @Override protected void renderUi(GuiGraphics graphics,int x,int y,float delta) { }
+        @Override protected void renderUi(GuiGraphics graphics,double x, double y,float delta) { }
         boolean hasActiveScope() { return inputRouter().active()!=null; }
     }
     static UiScrollView scrollView() {

@@ -14,7 +14,7 @@ if (!repositoryUrl?.trim()) {
 if (remoteMaven.isPresent() && uri(repositoryUrl).scheme != 'https') {
     throw new GradleException('远程 UI Kit Maven 地址必须使用 HTTPS')
 }
-if (!(consumptionVersion ==~ /\d+\.\d+\.\d+(-(?:dev|alpha)\.\d+|-rc\d+)?/)) {
+if (!(consumptionVersion ==~ /\d+\.\d+\.\d+(-(?:dev|alpha)\.\d+|-(?:alpha|rc)\d+)?/)) {
     throw new GradleException('UI Kit 消费版本必须是精确版本号')
 }
 subprojects {
