@@ -78,7 +78,7 @@
 
 Alpha 使用[本地发布和消费校验](../tools/README.md#本地发布和消费校验)的专用 Maven 目录。将下例仓库 URL 替换为该目录的 URI，宿主版本与库 [`gradle.properties`](../gradle.properties) 中的 `version` 保持一致。
 
-候选版和正式版从远程 Maven 获取。下面以 `meteos_ui_kit_version=0.2.0-rc1` 为远程示例，各模块将 `com.meteorite.meteosuikit` 限定在同一仓库。
+候选版和正式版从远程 Maven 获取。下面以 `meteos_ui_kit_version=0.2.0-rc2` 为远程示例，各模块将 `com.meteorite.meteosuikit` 限定在同一仓库。
 
 ```groovy
 repositories {
