@@ -1,5 +1,7 @@
 package com.meteorite.meteosuikit.api.input;
 
+import com.meteorite.meteosuikit.api.geometry.UiTransform;
+
 import java.util.Objects;
 
 import org.jetbrains.annotations.Nullable;
@@ -52,7 +54,36 @@ public final class UiInteractionSession {
 
     private @Nullable Target target;
     private @Nullable Source source;
+    private @Nullable UiTransform pointerTransform;
     private int input = -1;
+
+    /**
+     * 将画布内的按下交给局部坐标控件。捕获后路由器直达目标，拖动和释放继续使用同一画布变换。
+     *
+     * @param context 当前作用域的屏幕坐标事件
+     * @param transform 控件内容坐标到屏幕坐标的绘制变换
+     * @param child 已命中的画布控件
+     * @return 控件是否消费按下
+     */
+    public boolean pressTransformed(UiInputContext context, UiTransform transform, UiInputTarget child) {
+        boolean consumed = child.mousePressed(toLocal(context, transform));
+        if (consumed && matches(Source.POINTER, context.button())) {
+            pointerTransform = transform;
+        }
+        return consumed;
+    }
+
+    UiInputContext pointerContext(UiInputContext context) {
+        return pointerTransform == null ? context : toLocal(context, pointerTransform);
+    }
+
+    double pointerScale() {
+        return pointerTransform == null ? 1.0 : pointerTransform.scale();
+    }
+
+    private static UiInputContext toLocal(UiInputContext context, UiTransform transform) {
+        return context.withPointer(transform.toLocalX(context.pointerX()), transform.toLocalY(context.pointerY()));
+    }
 
     /**
      * 开始一个交互；同源重复输入复用会话，切换操作先正常完成旧会话。
@@ -108,6 +139,7 @@ public final class UiInteractionSession {
         if (previous == null) return false;
         target = null;
         source = null;
+        pointerTransform = null;
         input = -1;
         previous.interactionEnded(reason);
         return true;

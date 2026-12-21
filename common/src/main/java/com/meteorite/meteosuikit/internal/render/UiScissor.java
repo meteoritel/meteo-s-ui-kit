@@ -1,20 +1,25 @@
 package com.meteorite.meteosuikit.internal.render;
 
+import com.meteorite.meteosuikit.api.geometry.UiRect;
 import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Matrix4f;
 
-/** kit 内部共用的 pose 裁剪换算；调用方指定取整方向与是否提交批次。 */
-public final class UiScissor {
-    private UiScissor() {}
+/** 按当前 pose 换算裁剪边界。滚动方向严格截断，文字和行的边缘保留完整像素。 */
+public enum UiScissor {
+    VIEWPORT,
+    VERTICAL_SCROLL,
+    TEXT;
+
+    /** 视口切换前提交批次，避免待绘制的 blit 使用下一层裁剪。 */
+    public void enable(GuiGraphics graphics, UiRect clip) {
+        graphics.flush();
+        enable(graphics, clip.x(), clip.y(), clip.right(), clip.bottom());
+    }
 
     /**
-     * 两条裁剪入口共用的换算核心：把当前 pose 坐标系里的矩形换算成整型 GUI 像素后设置 scissor。
-     * 这里用完整 2x2 变换（含 m01/m10）；kit 只支持轴对齐的平移与缩放，此时与只取对角线等价。
-     * outward=true 向外取整（floor/ceil，宁可多留 1 像素），false 向内取整（ceil/floor，宁可少留）。
-     * flush 由调用方按绘制来源选择：视口切换提交批次，原版即时提交的文本保持现有批次。
+     * 原版即时提交的文本可直接使用坐标入口，省去额外的批次切换。
      */
-    public static void enable(GuiGraphics graphics, double left, double top, double right, double bottom,
-                              boolean outward, boolean flush) {
+    public void enable(GuiGraphics graphics, double left, double top, double right, double bottom) {
         Matrix4f matrix = graphics.pose().last().pose();
         double x1 = matrix.m00() * left + matrix.m10() * top + matrix.m30();
         double y1 = matrix.m01() * left + matrix.m11() * top + matrix.m31();
@@ -24,11 +29,12 @@ public final class UiScissor {
         double minY = Math.min(y1, y2);
         double maxX = Math.max(x1, x2);
         double maxY = Math.max(y1, y2);
-        int x = (int) (outward ? Math.floor(minX) : Math.ceil(minX));
-        int y = (int) (outward ? Math.floor(minY) : Math.ceil(minY));
-        int rightPx = (int) (outward ? Math.ceil(maxX) : Math.floor(maxX));
-        int bottomPx = (int) (outward ? Math.ceil(maxY) : Math.floor(maxY));
-        if (flush) graphics.flush();
+        boolean coverX = this != VIEWPORT && minX < maxX;
+        boolean coverY = this == TEXT && minY < maxY;
+        int x = (int) (coverX ? Math.floor(minX) : Math.ceil(minX));
+        int y = (int) (coverY ? Math.floor(minY) : Math.ceil(minY));
+        int rightPx = (int) (coverX ? Math.ceil(maxX) : Math.floor(maxX));
+        int bottomPx = (int) (coverY ? Math.ceil(maxY) : Math.floor(maxY));
         graphics.enableScissor(x, y, Math.max(x, rightPx), Math.max(y, bottomPx));
     }
 

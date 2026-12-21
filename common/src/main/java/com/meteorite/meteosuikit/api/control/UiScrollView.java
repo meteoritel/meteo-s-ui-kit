@@ -3,6 +3,7 @@ package com.meteorite.meteosuikit.api.control;
 import java.util.function.Supplier;
 
 import com.meteorite.meteosuikit.api.render.UiRenderLayers;
+import com.meteorite.meteosuikit.internal.render.UiScissor;
 import org.jetbrains.annotations.Nullable;
 import com.meteorite.meteosuikit.api.input.UiPointerHit;
 import com.meteorite.meteosuikit.api.geometry.UiRect;
@@ -239,8 +240,11 @@ public final class UiScrollView implements UiInteractionSession.Target {
 
     /** 使用独立裁剪范围进入内容坐标，偏移与坐标换算仍由同一视口持有。 */
     public void push(GuiGraphics graphics, UiRect clip) {
-        graphics.flush();
-        UiRenderLayers.enableScissor(graphics, clip);
+        push(graphics, clip, UiScissor.VERTICAL_SCROLL);
+    }
+
+    void push(GuiGraphics graphics, UiRect clip, UiScissor scissor) {
+        scissor.enable(graphics, clip);
         graphics.pose().pushPose();
         graphics.pose().translate(viewport.x(), viewport.y() - offset, 0.0F);
     }

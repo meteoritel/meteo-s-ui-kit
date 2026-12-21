@@ -6,6 +6,7 @@ import java.util.function.Supplier;
 import com.meteorite.meteosuikit.api.input.UiPointer;
 import com.meteorite.meteosuikit.api.input.UiPointerHit;
 import com.meteorite.meteosuikit.api.render.UiFlatText;
+import com.meteorite.meteosuikit.internal.render.UiScissor;
 import com.meteorite.meteosuikit.api.text.UiTextValue;
 import com.meteorite.meteosuikit.api.text.UiTextEditSession;
 import com.meteorite.meteosuikit.api.input.UiInteractionSession;
@@ -334,7 +335,7 @@ public final class UiTextArea implements UiStatefulWidget, UiTextValue, UiLayout
         int innerY = bounds().y() + PADDING_Y;
         int innerWidth = innerWidth();
         int innerHeight = innerHeight();
-        scroll.push(graphics, new UiRect(innerX, innerY, innerWidth + SCROLLBAR_WIDTH, innerHeight));
+        scroll.push(graphics, new UiRect(innerX, innerY, innerWidth + SCROLLBAR_WIDTH, innerHeight), UiScissor.TEXT);
         try {
             if (textField.value().isEmpty() && !isFocused() && hint != null) {
                 UiFlatText.drawWrapped(graphics, renderFont, hint, 0, 0, innerWidth, theme.get().surfaces().disabledText());
@@ -345,7 +346,9 @@ public final class UiTextArea implements UiStatefulWidget, UiTextValue, UiLayout
             scroll.pop(graphics);
         }
         scroll.renderScrollbar(graphics, theme);
-        shell.renderFocusOutline(graphics, bounds(), theme);
+        if (isFocused()) {
+            theme.get().drawFocusOutline(graphics, bounds());
+        }
     }
 
     // 逐行绘制文本、选中高亮与光标；行高必须与原版文本模型一致（9 像素）
@@ -378,7 +381,7 @@ public final class UiTextArea implements UiStatefulWidget, UiTextValue, UiLayout
             graphics.drawString(renderFont, text.substring(begin, end), 0, lineY, theme.get().surfaces().inputText(), false);
             if (blink && cursor >= begin && cursor <= end) {
                 int cursorX = renderFont.width(text.substring(begin, cursor));
-                graphics.fill(cursorX - 1, lineY - 1, cursorX + 1, lineY + lineHeight - 1, theme.get().surfaces().inputText());
+                graphics.fill(cursorX, lineY, cursorX + 1, lineY + lineHeight, theme.get().surfaces().inputText());
             }
         }
     }

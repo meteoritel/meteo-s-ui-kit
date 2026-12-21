@@ -120,7 +120,13 @@ public final class UiInputRouter {
         if (scope == null || context.scope() != scope) return false;
         UiInteractionSession session = scope.interaction();
         UiInteractionSession.Target target = session.target(UiInteractionSession.Source.POINTER, context.button());
-        return (target != null && target.mouseDragged(context, dragX, dragY)) || scope.content().blocksInput();
+        if (target != null) {
+            double scale = session.pointerScale();
+            if (target.mouseDragged(session.pointerContext(context), dragX / scale, dragY / scale)) {
+                return true;
+            }
+        }
+        return scope.content().blocksInput();
     }
 
     /**
@@ -139,7 +145,7 @@ public final class UiInputRouter {
         UiInteractionSession.Target target = session.target(UiInteractionSession.Source.POINTER, context.button());
         if (target == null) return (paired != null && context.scope().content().mouseReleased(context.withHit(paired)))
                 || scope.content().blocksInput();
-        boolean consumed = target.mouseReleased(context);
+        boolean consumed = target.mouseReleased(session.pointerContext(context));
         session.end(target, UiInteractionSession.EndReason.RELEASE);
         return consumed || scope.content().blocksInput();
     }

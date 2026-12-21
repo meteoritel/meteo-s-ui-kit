@@ -15,6 +15,7 @@ import com.meteorite.meteosuikit.api.layout.UiLayoutSource;
 import com.meteorite.meteosuikit.api.input.UiHistoryShortcut;
 import com.meteorite.meteosuikit.api.input.UiInputScope;
 import com.meteorite.meteosuikit.api.render.UiRenderLayers;
+import com.meteorite.meteosuikit.internal.render.UiScissor;
 import com.meteorite.meteosuikit.api.style.UiStyleSource;
 import com.meteorite.meteosuikit.api.style.UiMinecraftTheme;
 import java.util.Objects;
@@ -328,7 +329,9 @@ public final class UiTextInput implements UiSingleLineEditor, UiStatefulWidget, 
         if (!isVisible()) return;
         TextInputSupport.drawBackground(graphics, bounds(), theme);
         UiRenderLayers.draw(graphics, UiRenderLayers.FOREGROUND, () -> textView.render(graphics));
-        shell.renderFocusOutline(graphics, bounds(), theme);
+        if (isFocused()) {
+            theme.get().drawFocusOutline(graphics, bounds());
+        }
     }
 
     /** {@inheritDoc} */
@@ -514,15 +517,17 @@ public final class UiTextInput implements UiSingleLineEditor, UiStatefulWidget, 
             sync();
             UiRect clip = new UiRect(editBox.getX(), bounds().y(),
                     Math.max(0, bounds().width() - PADDING_X * 2), bounds().height());
-            UiRenderLayers.enableScissor(graphics, clip);
+            UiScissor.TEXT.enable(graphics, clip);
             try {
                 int x = editBox.getX() - pixelOffset;
                 int y = editBox.getY();
                 int color = isEnabled() && editable ? theme.get().surfaces().inputText()
                         : theme.get().surfaces().disabledText();
                 if (text.isEmpty()) {
-                    if (hint != null) graphics.drawString(font, hint.getVisualOrderText(), editBox.getX(), y,
-                            theme.get().surfaces().disabledText(), false);
+                    if (!isFocused() && hint != null) {
+                        graphics.drawString(font, hint.getVisualOrderText(), editBox.getX(), y,
+                                theme.get().surfaces().disabledText(), false);
+                    }
                 } else {
                     int selectedStart = Math.min(editBox.anchor(), editBox.getCursorPosition());
                     int selectedEnd = Math.max(editBox.anchor(), editBox.getCursorPosition());

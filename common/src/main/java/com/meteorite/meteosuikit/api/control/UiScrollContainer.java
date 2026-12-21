@@ -8,6 +8,7 @@ import com.meteorite.meteosuikit.api.input.UiInteractionSession;
 import com.meteorite.meteosuikit.api.input.UiPointerHit;
 import com.meteorite.meteosuikit.api.input.UiPointer;
 import com.meteorite.meteosuikit.api.render.UiRenderLayers;
+import com.meteorite.meteosuikit.internal.render.UiScissor;
 import com.meteorite.meteosuikit.api.style.UiStyleSource;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphics;
@@ -77,7 +78,7 @@ public final class UiScrollContainer implements UiInputTarget, UiLayoutSource {
     public void render(GuiGraphics graphics, UiPointer pointer, Supplier<? extends UiStyleSource> theme,
                        Painter painter) {
         UiPointer clipped = pointer.restrict(scroll.containsContent(pointer.x(), pointer.y()));
-        UiRenderLayers.enableScissor(graphics, scroll.viewport());
+        UiScissor.VERTICAL_SCROLL.enable(graphics, scroll.viewport());
         try {
             painter.render(clipped);
         } finally {

@@ -56,7 +56,7 @@ public final class TextScroll {
             return;
         }
         float offset = hovered ? offset(ticks, textWidth - maxWidth) : 0.0F;
-        UiScissor.enable(graphics, x, y, x + maxWidth, y + font.lineHeight + 1, true, false);
+        UiScissor.TEXT.enable(graphics, x, y, x + maxWidth, y + font.lineHeight + 1);
         try {
             graphics.pose().pushPose();
             graphics.pose().translate(-offset, 0.0F, 0.0F);
